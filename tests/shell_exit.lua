@@ -1,0 +1,25 @@
+local api = vim.api
+vim.opt.runtimepath:prepend(vim.fn.getcwd())
+vim.o.shell = "/bin/sh"
+vim.g.mapleader = ","
+require("termode").setup()
+local function toggle()
+  api.nvim_feedkeys(",tt", "mx", false)
+end
+toggle()
+local old_input = api.nvim_get_current_buf()
+local output_win = vim.fn.win_getid(vim.fn.winnr("k"))
+local old_output = api.nvim_win_get_buf(output_win)
+api.nvim_buf_set_lines(old_input, 0, -1, false, { "exit" })
+vim.cmd.write()
+assert(vim.wait(3000, function() return not api.nvim_buf_is_valid(old_output) end))
+assert(vim.wait(2000, function() return #api.nvim_tabpage_list_wins(0) == 1 end))
+toggle()
+assert(vim.v.errmsg == "", vim.v.errmsg)
+local input = api.nvim_get_current_buf()
+assert(input ~= old_input and api.nvim_buf_get_name(input):match("input/1$"))
+local output = api.nvim_win_get_buf(vim.fn.win_getid(vim.fn.winnr("k")))
+api.nvim_buf_set_lines(input, 0, -1, false, { "echo re''opened" })
+vim.cmd.write()
+assert(vim.wait(2000, function() return vim.tbl_contains(api.nvim_buf_get_lines(output, 0, -1, false), "reopened") end))
+print("shell exit and toggle passed")

@@ -1,0 +1,44 @@
+-- Run from the repository root: nvim --clean --headless -l tests/new_directory.lua
+local api = vim.api
+local root = vim.fn.getcwd()
+vim.opt.runtimepath:prepend(root)
+vim.o.shell = "/bin/sh"
+vim.o.swapfile = false
+vim.g.mapleader = ","
+require("termode").setup()
+
+local function check_pwd(dir)
+  local output = api.nvim_win_get_buf(vim.fn.win_getid(vim.fn.winnr("k")))
+  api.nvim_buf_set_lines(0, 0, -1, false, { "pwd -P" })
+  vim.cmd.write()
+  assert(vim.wait(2000, function()
+    local screen = table.concat(api.nvim_buf_get_lines(output, 0, -1, false))
+    return screen:find(vim.uv.fs_realpath(dir), 1, true) ~= nil
+  end), dir)
+end
+
+local function file_shell()
+  api.nvim_feedkeys(",tf", "mx", false)
+end
+
+assert(not pcall(vim.cmd, "TermodeNew %:p:h"))
+assert(not pcall(vim.cmd, "TermodeNew does-not-exist"))
+assert(#api.nvim_tabpage_list_wins(0) == 1)
+local dir = vim.fn.tempname() .. " with spaces"
+vim.fn.mkdir(dir, "p")
+vim.cmd.edit(vim.fn.fnameescape(dir .. "/example.lua"))
+vim.cmd.TermodeNew()
+check_pwd(root)
+file_shell()
+check_pwd(dir)
+require("termode").toggle()
+file_shell()
+check_pwd(dir)
+vim.cmd("TermodeNew " .. vim.fn.fnameescape(dir))
+check_pwd(dir)
+vim.cmd("TermodeNew tests")
+check_pwd(root .. "/tests")
+require("termode").focus(1)
+check_pwd(root)
+assert(vim.fn.getcwd() == root)
+print("shell startup directories passed")

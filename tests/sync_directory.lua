@@ -1,0 +1,27 @@
+local api = vim.api
+local root = vim.fn.getcwd()
+vim.opt.runtimepath:prepend(root)
+vim.o.shell = "/bin/sh"
+vim.g.mapleader = ","
+local term = require("termode")
+term.setup()
+assert(not pcall(vim.cmd, "TermodeCd"))
+vim.cmd.tabnew()
+term.focus(1)
+local path = vim.fn.tempname() .. " shell % dir"
+vim.fn.mkdir(path, "p")
+path = vim.uv.fs_realpath(path)
+local output = api.nvim_win_get_buf(vim.fn.win_getid(vim.fn.winnr("k")))
+api.nvim_buf_set_lines(0, 0, -1, false, { "cd " .. vim.fn.shellescape(path) .. " && echo re''ady" })
+vim.cmd.write()
+assert(vim.wait(2000, function()
+  return vim.tbl_contains(api.nvim_buf_get_lines(output, 0, -1, false), "ready")
+end))
+api.nvim_feedkeys(",t`", "mx", false)
+assert(vim.wait(2000, function() return vim.fn.getcwd(-1, 0) == path end))
+assert(vim.fn.getcwd(-1, -1) == root)
+vim.cmd.tabprevious()
+assert(vim.fn.getcwd() == root)
+api.nvim_feedkeys(",t~", "mx", false)
+assert(vim.wait(2000, function() return vim.fn.getcwd(-1, -1) == path end))
+print("shell directory sync passed")

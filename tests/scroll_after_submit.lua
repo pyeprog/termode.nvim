@@ -1,0 +1,31 @@
+-- Run from the repository root with nvim --clean --headless -l.
+local api = vim.api
+vim.opt.runtimepath:prepend(vim.fn.getcwd())
+vim.o.shell = "/bin/sh"
+require("termode").focus(1)
+local input = api.nvim_get_current_win()
+local output = vim.fn.win_getid(vim.fn.winnr("k"))
+local buf = api.nvim_win_get_buf(output)
+local function submit(command)
+  api.nvim_buf_set_lines(0, 0, -1, false, { command })
+  vim.cmd.write()
+end
+local function wait_for_line(text)
+  assert(vim.wait(2000, function()
+    return vim.tbl_contains(api.nvim_buf_get_lines(buf, 0, -1, false), text)
+  end))
+end
+submit("seq 1 100")
+wait_for_line("100")
+api.nvim_set_current_win(output)
+vim.cmd("normal! gg")
+api.nvim_set_current_win(input)
+submit("echo first; sleep 0.1; seq 101 200")
+wait_for_line("200")
+assert(api.nvim_get_current_win() == input)
+local visible = api.nvim_win_call(output, function()
+  vim.cmd.redraw()
+  return api.nvim_buf_get_lines(buf, vim.fn.line("w0") - 1, vim.fn.line("w$"), false)
+end)
+assert(vim.tbl_contains(visible, "200"), "output viewport stayed in scrollback")
+print("submitted command follows live output")
