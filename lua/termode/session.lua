@@ -48,6 +48,10 @@ function M.new(id, config, group)
   end
 
   local function browse(step)
+    if vim.fn.pumvisible() == 1 then
+      api.nvim_feedkeys(vim.keycode(step < 0 and "<C-p>" or "<C-n>"), "in", false)
+      return
+    end
     local target = api.nvim_win_get_cursor(0)[1] + step
     if target >= 1 and target <= api.nvim_buf_line_count(s.input) then
       local arrow = step < 0 and "<Up>" or "<Down>"
@@ -69,13 +73,22 @@ function M.new(id, config, group)
   end
 
   api.nvim_create_autocmd("BufWriteCmd", { group = group, buffer = s.input, callback = submit })
-  map({ "n", "i", "x" }, config.submit_key, submit, s.input)
+  map({ "n", "x" }, config.submit_key, submit, s.input)
+  map("i", config.submit_key, function()
+    if vim.fn.pumvisible() == 1 then
+      local accept = vim.fn.complete_info({ "selected" }).selected < 0 and "<C-n><C-y>" or "<C-y>"
+      api.nvim_feedkeys(vim.keycode(accept), "in", false)
+    else
+      submit()
+    end
+  end, s.input)
   map("i", config.newline_key, "<CR>", s.input)
   map({ "n", "i" }, config.history_prev_keys, function() browse(-1) end, s.input)
   map({ "n", "i" }, config.history_next_keys, function() browse(1) end, s.input)
   for _, buf in ipairs({ s.input, s.output }) do
     map("n", config.interrupt_key, function() send("\003") end, buf)
   end
+  s.completion = require("termode.completion").attach(s, config.complete_key, group)
   return s
 end
 
@@ -115,8 +128,9 @@ function M.start(s, refresh, close_session)
       M.read_cwd(s, update)
     end, 250)
   end
-  local job = vim.fn.jobstart({ vim.o.shell }, {
+  local job = vim.fn.jobstart(s.completion and s.completion.argv or { vim.o.shell }, {
     term = true,
+    env = s.completion and s.completion.env,
     cwd = s.cwd,
     on_stdout = on_output,
     on_exit = function() vim.schedule(function() close_session(s) end) end,

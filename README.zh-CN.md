@@ -65,6 +65,7 @@ vertical layout
 | 聚焦输入区并进入 Insert 模式 | `<leader>ti`；在输出区按 `i`、`a`、`A`、`o`、`O`、`R`、`s`、`S` 或 `C` |
 | 指定会话 | 点击底部标签；也可在 `<leader>tt`、`<leader>ti`、`<leader>tI` 前加编号，如 `2<leader>ti`。不存在时创建 |
 | 执行命令 | Enter、Ctrl-S 或 `:w` |
+| 草稿补全 | Insert 模式按 Tab，候选来自当前 Bash 或 zsh 会话的补全规则。菜单里用 Tab 或 ↑/↓ 选择，Enter 确认，Ctrl-E 取消。补 Git 分支需要 shell 已加载 Git 补全。 |
 | 在草稿中换行 | Insert 模式按 Shift-Enter |
 | 向上 / 上一条历史 | ↑ 或 Ctrl-P；在首行再按，回到上一条命令 |
 | 向下 / 下一条历史 | ↓ 或 Ctrl-N；在末行再按，回到下一条命令 |
@@ -102,6 +103,7 @@ opts = {
   help_key = "<leader>t?", -- 全局 Normal 模式
 
   submit_key = { "<CR>", "<C-s>" },
+  complete_key = "<Tab>", -- 设为 false 可使用自己的 Insert 模式 Tab 映射。
   newline_key = "<S-CR>", -- 终端无法区分 Enter 和 Shift-Enter 时可改为 "<C-j>"
   history_prev_keys = { "<C-p>", "<Up>" },
   history_next_keys = { "<C-n>", "<Down>" },
@@ -136,4 +138,4 @@ opts = {
 }
 ```
 
-首次安装进度可在 `:Mason` 查看。安装完成后，在 termode 输入区运行 `:checkhealth vim.lsp` 检查 Shuck 是否已连接，按 Ctrl-X Ctrl-O 触发补全。
+首次安装进度可在 `:Mason` 查看。安装完成后，在 termode 输入区运行 `:checkhealth vim.lsp` 检查 Shuck 是否已连接，按 Ctrl-X Ctrl-O 触发 LSP 补全。Tab 使用 shell 补全。

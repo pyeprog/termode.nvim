@@ -65,6 +65,7 @@ vertical layout
 | Focus the cmd draft in Insert mode | `<leader>ti`. From the output pane, press `i`, `a`, `A`, `o`, `O`, `R`, `s`, `S`, or `C`. |
 | Select a shell | Click its label, or prefix `<leader>tt`, `<leader>ti`, or `<leader>tI` with a number. `2<leader>ti` creates shell 2 if needed. |
 | Run the whole cmd  | Enter, Ctrl-S, or `:w` |
+| Complete in the draft | Tab in Insert mode. Bash and zsh use the session’s shell completion rules. In the menu, use Tab or ↑/↓ to select, Enter to accept, and Ctrl-E to cancel. Git branch completion requires Git’s shell completions. |
 | Insert a newline   | Shift-Enter in Insert mode |
 | Move up / recall an older command | ↑ or Ctrl-P. At the first line, press again to recall the previous command. |
 | Move down / recall a newer command | ↓ or Ctrl-N. At the last line, press again to recall the next command. |
@@ -102,6 +103,7 @@ opts = {
   help_key = "<leader>t?", -- Global Normal mode
 
   submit_key = { "<CR>", "<C-s>" },
+  complete_key = "<Tab>", -- Set to false to keep your own Insert-mode Tab mapping.
   newline_key = "<S-CR>", -- Use "<C-j>" if your terminal sends Enter for both keys.
   history_prev_keys = { "<C-p>", "<Up>" },
   history_next_keys = { "<C-n>", "<Down>" },
@@ -137,4 +139,4 @@ Add this to your lazy.nvim plugin specs:
 ```
 In ex-mode `:LspInstall bash` or `:LspInstall zsh`
 Once it finishes, run `:checkhealth vim.lsp` to check that Shuck is attached. 
-Press Ctrl-X Ctrl-O for completion.
+Press Ctrl-X Ctrl-O for LSP completion. Tab uses shell completion.

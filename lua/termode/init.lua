@@ -3,7 +3,7 @@ local session = require("termode.session")
 local map = require("termode.map")
 local M = {}
 local config = { layout = "vertical", toggle_key = "<leader>tt", focus_key = "<leader>ti", submit_key = { "<CR>", "<C-s>" },
-  newline_key = "<S-CR>", show_hints = true, force_close_terminal = true, float_width = 0.8, float_height = 0.8, help_key = "<leader>t?",
+  complete_key = "<Tab>", newline_key = "<S-CR>", show_hints = true, force_close_terminal = true, float_width = 0.8, float_height = 0.8, help_key = "<leader>t?",
   cd_key = "<leader>t~", tcd_key = "<leader>t`",
   new_file_dir_key = "<leader>tf", rename_key = "<leader>tr", renumber_key = "<leader>t#", layout_key = "<leader>tl",
   interact_key = "<leader>tI", input_interact_key = "<M-i>", leave_interact_key = "<C-[>",
@@ -306,6 +306,7 @@ api.nvim_create_autocmd("ExitPre", { group = group, callback = function()
   if not config.force_close_terminal then return end
   for _, s in pairs(sessions) do
     if api.nvim_buf_is_valid(s.output) then vim.bo[s.output].modified = false end
+    if api.nvim_buf_is_valid(s.input) then vim.bo[s.input].modified = false end
   end
 end })
 
@@ -385,6 +386,7 @@ api.nvim_create_user_command("TermodeHelp", function()
   lines[#lines + 1] = ""
   for _, entry in ipairs({
     { "Input: execute (:w)", "submit_key" }, { "Input: newline (Insert)", "newline_key" },
+    { "Input: shell completion", "complete_key" },
     { "Input: up / older", "history_prev_keys" }, { "Input: down / newer", "history_next_keys" },
     { "Input: interact", "input_interact_key" }, { "Output: edit draft", "output_focus_keys" },
     { "Output: interact", "output_interact_key" }, { "Terminal: leave interaction", "leave_interact_key" },
