@@ -3,21 +3,31 @@
 [English](README.md) · 简体中文
 
 <p align="center">
-  <img src="raccoon.png" alt="termode">
+  <img src="img/raccoon.png" alt="termode">
 </p>
 
-## 为什么nvim原生terminal是臭狗屎(biased for sure!)
+## 为什么nvim原生terminal是臭狗屎(biased for sure!) <img src="img/paw-prints.png" width="28" alt="">
 
 - 在 Terminal 模式里，用 `ciw` 改一个词？用 `"ap` 从寄存器 a 粘贴？朋友，这玩意连在正确的位置insert都做不到好吧。
 - 你知道怎么退出terminal insert mode吗？我是说，不用搜索就知道吗？
 - 引号和括号补全？木有啊😂
-- color scheme？shell LSP support？真的木有啊😭😭
+- color scheme？shell LSP support？真的木有啊😭
 - 配置、alias、function 都写在 `~/.bashrc` 里了，打开 `:terminal` 敲个 `ll`，「command not found」你气不气？
 - 管理切换shell真的很麻烦，bro
 - `:qa` 永远卡在 running terminal 上，`:qa` → failed → `:qa!`，just every f*king time!
 
 你不需要那些fancy super plugin, 你只需要一个丝滑可编辑的cmd输入环境和方便的shell管理，这难道要求很高吗？
 这一次让我们一了百了的解决这个问题吧。
+
+## termode.nvim有什么 <img src="img/keyboard.png" width="32" alt="">
+
+> *Philosophy: ergonomic design, just work as you expect*
+
+- 原生的cmd编辑体验，啥都能用(包括插件、color-scheme、lsp和auto-complete)，当然还有多行编辑(因为cmd输入就是一个buffer...)
+- bash / zsh 的tab补全接进去了，你还可以同时使用vim的补全，比如用 `<c-x><c-o>` 补全关键词, `<c-x><c-f>` 补全文件路径等等。
+- 默认使用登录模式启动shell，所以你开的shell，有你的全部配置和工具
+- 极简的shell管理和展示
+- 4种layout，足够融入到你的coding vibe里
 
 ## 安装
 
@@ -41,22 +51,29 @@ vim.cmd.packadd("termode")
 require("termode").setup()
 ```
 
-## 使用
+## 布局
 
 <p align="center">
-  <img src="vertical.png" alt="vertical">
-  <p> vertical layout </p>
+  <img src="img/vertical.png" alt="vertical">
+  <span> vertical布局 </span>
 </p>
 
 <p align="center">
-  <img src="horizontal.png" alt="horizontal">
-  <p> horizontal layout </p>
+  <img src="img/horizontal.png" alt="horizontal">
+  <span> horizontal布局 </span>
 </p>
 
 <p align="center">
-  <img src="float.png" alt="float">
-  <p> float layout </p>
+  <img src="img/float.png" alt="float">
+  <span> float布局 </span>
 </p>
+
+<p align="center">
+  <img src="img/tab.png" alt="tab">
+  <span> tab布局 </span>
+</p>
+
+## Usage <img src="img/keyboard.png" width="32" alt="">
 
 运行 `:TermodeHelp` 查看命令和当前绑定。
 
@@ -92,9 +109,11 @@ vertical layout
 | 在指定目录新建 shell | `:TermodeNew ~/src/api`，目录支持 Tab 补全。省略参数时使用 Neovim 当前工作目录。 |
 | 在当前文件所在目录新建 shell | Normal 模式按 `<leader>tf`，或运行 `:TermodeNew %:p:h`。从面板调用时取本标签页最近的编辑窗口；文件未命名时会提示并取消创建。 |
 | 将当前 shell 的目录用于 Neovim | `` <leader>t` `` / `:TermodeCd tab` 设置当前标签页的目录；`<leader>t~` / `:TermodeCd global` 设置全局目录。省略参数时默认全局。 |
-| 上一个 / 下一个会话 | `:TermodePrev` / `:TermodeNext` |
+| 上一个 / 下一个会话 | `<leader>t<` / `<leader>t>` 或 `:TermodePrev` / `:TermodeNext`. 到边界时停在当前会话。 |
 | 改名 / 改编号 | `<leader>tr` / `<leader>t#`，或 `:TermodeRename [名称]` / `:TermodeRenumber [编号]` |
-| 切换布局 | `<leader>tl` 或 `:TermodeLayout` 循环切换；加 `vertical`、`horizontal` 或 `float` 可直接指定 |
+| 切换布局 | `<leader>tl` 或 `:TermodeLayout` 循环切换；加 `vertical`、`horizontal`、`float` 或 `tab` 可直接指定。tab 布局独占一个标签页，再按终端开关键返回编辑窗口。 |
+
+切换会话或布局后，焦点落在输入区，停在 Normal 模式。
 
 ## 配置
 
@@ -105,7 +124,7 @@ opts = {
   shell = nil,
   shell_args = { "-l" },  -- 默认打开login shell(默认读rc和profile文件)，如果你不想要，置成{}即可
 
-  layout = "vertical", -- vertical / horizontal / float
+  layouts = { "vertical", "horizontal", "float", "tab" }, -- 首项为初始布局，<leader>tl 按列表顺序循环。
   -- 浮窗宽、高分别占编辑区的比例，取值均为 (0, 1]。
   float_width = 0.8,
   float_height = 0.8,
@@ -135,8 +154,8 @@ opts = {
   cd_key = "<leader>t~", tcd_key = "<leader>t`",
   new_file_dir_key = "<leader>tf",
   new_key = false, close_key = false,
-  prev_key = false, next_key = false,
-  vertical_key = false, horizontal_key = false, float_key = false,
+  prev_key = "<leader>t<", next_key = "<leader>t>",
+  vertical_key = false, horizontal_key = false, float_key = false, tab_key = false,
 }
 ```
 

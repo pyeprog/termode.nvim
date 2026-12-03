@@ -3,21 +3,31 @@
 English · [简体中文](README.zh-CN.md)
 
 <p align="center">
-  <img src="raccoon.png" alt="termode">
+  <img src="img/raccoon.png" alt="termode">
 </p>
 
-## Why Neovim’s built-in terminal sucks (biased for sure!)
+## Why Neovim’s built-in terminal sucks (biased for sure!) <img src="img/paw-prints.png" width="28" alt="">
 
 - Can you `ciw` to change a word? `"ap` to paste from register a? Bro, try `i` to insert at your cursor spot! Can you do that?
 - Seriously, do you know how to get out of Terminal insert mode at the first place without any help?
 - Auto-close a quote or a bracket? don't you think about it.  😂
-- colorscheme? Shell LSP? what the f\*k is that dude. 😭😭
-- You put your settings, aliases, and functions in `~/.bashrc? Open `:terminal`, type `ll`, and a “command not found.” slap on your face. Bro WTF!
+- colorscheme? Shell LSP? what the f\*k is that dude. 😭
+- You put your settings, aliases, and functions in `~/.bashrc`. Open `:terminal`, type `ll`, and Bash hits you with “command not found.” Seriously?
 - You don't know how many shell you opened, how to attach to the last one, right? I get you bro!
 - `:qa` → terminal job still running → `:qa!`. Just every f\*king time.
 
 You don't need those fancy super plugin, all you need is just smooth input experience and shell management, is that too much to ask?
 This time let us finish this for once and for all.
+
+## What you get with termode.nvim
+
+*The idea is to make the terminal work the way your hands already expect it to.*
+
+- The command line is a Neovim buffer. Edit a multiline command with your usual motions, plugins, colorscheme, LSP, and autocomplete.
+- Press Tab for completions from your running Bash or zsh session. Vim’s own completions work alongside it: try `<C-x><C-o>` for suggestions from your language server or `<C-x><C-f>` for file paths.
+- Each shell starts as a login shell by default, so it picks up the settings and tools from your login configuration.
+- Keep your shells in one panel. Click a label or use a keybinding to jump between them.
+- Four layouts to fit your coding vibe.
 
 ## Install
 
@@ -41,22 +51,29 @@ vim.cmd.packadd("termode")
 require("termode").setup()
 ```
 
-## Usage
+## Layout
 
 <p align="center">
-  <img src="vertical.png" alt="vertical">
-  <p> vertical layout </p>
+  <img src="img/vertical.png" alt="vertical">
+  <span> vertical layout </span>
 </p>
 
 <p align="center">
-  <img src="horizontal.png" alt="horizontal">
-  <p> horizontal layout </p>
+  <img src="img/horizontal.png" alt="horizontal">
+  <span> horizontal layout </span>
 </p>
 
 <p align="center">
-  <img src="float.png" alt="float">
-  <p> float layout </p>
+  <img src="img/float.png" alt="float">
+  <span> float layout </span>
 </p>
+
+<p align="center">
+  <img src="img/tab.png" alt="tab">
+  <span> tab layout </span>
+</p>
+
+## Usage <img src="img/keyboard.png" width="32" alt="">
 
 Run `:TermodeHelp` to see the commands and your configured bindings.
 
@@ -92,9 +109,11 @@ vertical layout
 | Start a shell in a directory | `:TermodeNew ~/src/api`. Directory arguments support Tab completion. With no argument, the shell starts in Neovim’s current working directory. |
 | Start a shell beside the current file | `<leader>tf` in Normal mode, or `:TermodeNew %:p:h`. From either pane, termode uses this tab’s last editor window. An unnamed buffer gives an error and leaves the sessions as they are. |
 | Use the shell directory in Neovim | `` <leader>t` `` / `:TermodeCd tab` sets the current tab’s directory. `<leader>t~` / `:TermodeCd global` sets the global directory. `:TermodeCd` defaults to global. |
-| Previous / next session | `:TermodePrev` / `:TermodeNext` |
+| Previous / next session | `<leader>t<` / `<leader>t>` or `:TermodePrev` / `:TermodeNext`. Stops at either end. |
 | Rename / renumber a session | `<leader>tr` / `<leader>t#`, or `:TermodeRename [name]` / `:TermodeRenumber [number]` |
-| Switch layouts | `<leader>tl` or `:TermodeLayout` cycles through layouts. Pass `vertical`, `horizontal`, or `float` to pick one. |
+| Switch layouts | `<leader>tl` or `:TermodeLayout` cycles through layouts. Pass `vertical`, `horizontal`, `float`, or `tab` to pick one. Tab layout opens a full-screen terminal tab. Toggle it to return to the editor. |
+
+Switching sessions or layouts focuses the command draft in Normal mode.
 
 ## Configuration
 
@@ -105,7 +124,7 @@ opts = {
   shell = nil,
   shell_args = { "-l" }, -- start a login shell(load all profile and rc) by default, switch to {} if you don't want it
 
-  layout = "vertical", -- vertical / horizontal / float
+  layouts = { "vertical", "horizontal", "float", "tab" }, -- The first layout opens by default. <leader>tl cycles in this order.
   -- Float width and height are independent fractions of the editor size, each in (0, 1].
   float_width = 0.8,
   float_height = 0.8,
@@ -135,14 +154,14 @@ opts = {
   cd_key = "<leader>t~", tcd_key = "<leader>t`",
   new_file_dir_key = "<leader>tf",
   new_key = false, close_key = false,
-  prev_key = false, next_key = false,
-  vertical_key = false, horizontal_key = false, float_key = false,
+  prev_key = "<leader>t<", next_key = "<leader>t>",
+  vertical_key = false, horizontal_key = false, float_key = false, tab_key = false,
 }
 ```
 
 ## Shell LSP
 
-The cmd draft uses your shell’s filetype. If you want lsp support, install Shuck which supports sh, Bash, and zsh. 
+The command draft uses your shell’s filetype. Shuck supports sh, Bash, and zsh. Mason installs it, and mason-lspconfig enables the configuration provided by nvim-lspconfig. [mason-lspconfig.nvim](https://github.com/mason-org/mason-lspconfig.nvim) · [Shuck configuration](https://github.com/neovim/nvim-lspconfig/blob/master/lsp/shuck.lua)
 
 Add this to your lazy.nvim plugin specs:
 
@@ -156,6 +175,5 @@ Add this to your lazy.nvim plugin specs:
   opts = { ensure_installed = { "shuck" } },
 }
 ```
-In ex-mode `:LspInstall bash` or `:LspInstall zsh`
-Once it finishes, run `:checkhealth vim.lsp` to check that Shuck is attached. 
-Press Ctrl-X Ctrl-O for LSP completion. Tab uses shell completion.
+
+On the first run, open `:Mason` to see installation progress. Once it finishes, run `:checkhealth vim.lsp` from the termode input buffer to check that Shuck is attached. Press Ctrl-X Ctrl-O for LSP completion and Tab for shell completion.
