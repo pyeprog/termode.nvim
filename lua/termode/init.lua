@@ -2,7 +2,7 @@ local api = vim.api
 local session = require("termode.session")
 local map = require("termode.map")
 local M = {}
-local config = { layout = "vertical", toggle_key = "<leader>tt", focus_key = "<leader>ti", submit_key = { "<CR>", "<C-s>" },
+local config = { shell_args = { "-l" }, layout = "vertical", toggle_key = "<leader>tt", focus_key = "<leader>ti", submit_key = { "<CR>", "<C-s>" },
   complete_key = "<Tab>", newline_key = "<S-CR>", show_hints = true, force_close_terminal = true, float_width = 0.8, float_height = 0.8, help_key = "<leader>t?",
   cd_key = "<leader>t~", tcd_key = "<leader>t`",
   new_file_dir_key = "<leader>tf", rename_key = "<leader>tr", renumber_key = "<leader>t#", layout_key = "<leader>tl",
@@ -73,7 +73,7 @@ local function refresh()
         else
           hint = "exec: " .. key_names(config.submit_key, ":w") .. "   newline: " .. key_names(config.newline_key, "—")
         end
-        hint = hint .. "   help (Normal): " .. key_names(config.help_key, ":TermodeHelp")
+        hint = hint .. "   help: " .. key_names(config.help_key, ":TermodeHelp")
       end
       local divider = "%<" .. path .. "%=" .. hint:gsub("%%", "%%%%")
       vim.wo[p.wins.output].statusline = divider
@@ -94,20 +94,6 @@ local function hide(p)
   if p.code and api.nvim_win_is_valid(p.code) and api.nvim_win_get_tabpage(p.code) == api.nvim_get_current_tabpage() then
     api.nvim_set_current_win(p.code)
   end
-end
-
-local function close_session(s)
-  if not s or sessions[s.id] ~= s then return end
-  local id = s.id
-  for _, p in pairs(tabs) do
-    if p.id == id then hide(p); p.id = nil end
-  end
-  sessions[id] = nil
-  if last_id == id then last_id = ids()[1] or 1 end
-  for _, buf in ipairs({ s.output, s.input }) do
-    if api.nvim_buf_is_valid(buf) then api.nvim_buf_delete(buf, { force = true }) end
-  end
-  refresh()
 end
 
 local function split(buf, placement, size)
@@ -224,26 +210,6 @@ local function open_windows(layout, s)
   return { output = output, input = input }
 end
 
-local function display(p, s, target)
-  if not p.wins then
-    p.code = api.nvim_get_current_win()
-    p.wins = open_windows(p.layout, s)
-  end
-  p.id, last_id = s.id, s.id
-  api.nvim_set_current_win(p.wins.output)
-  api.nvim_win_set_buf(p.wins.output, s.output)
-  if not s.job then
-    session.start(s, refresh, close_session)
-    -- TermOpen handlers may have installed generic terminal mappings.
-    bind_keys(s)
-  end
-  api.nvim_win_set_buf(p.wins.input, s.input)
-  refresh()
-  resize_input(p)
-  api.nvim_set_current_win(p.wins[target])
-  vim.cmd.startinsert()
-end
-
 local function get(id, cwd)
   if not sessions[id] then
     local s = session.new(id, config, group)
@@ -260,19 +226,68 @@ local function get(id, cwd)
   return sessions[id]
 end
 
-function M.focus(id)
+local function show_session(p, s)
+  p.id = s.id
+  api.nvim_win_set_buf(p.wins.output, s.output)
+  api.nvim_win_set_buf(p.wins.input, s.input)
+  resize_input(p)
+end
+
+local function close_session(s)
+  if not s or sessions[s.id] ~= s then return end
+  local list = ids()
+  local index = vim.fn.index(list, s.id) + 1
+  local neighbor = list[index - 1] or list[index + 1]
+  for tab, p in pairs(tabs) do
+    if p.id == s.id then
+      if neighbor and p.wins and api.nvim_win_is_valid(p.wins.input) and api.nvim_win_is_valid(p.wins.output) then
+        show_session(p, sessions[neighbor])
+        api.nvim_tabpage_set_win(tab, p.wins.input)
+        if tab == api.nvim_get_current_tabpage() then vim.cmd.stopinsert() end
+      else
+        hide(p)
+      end
+      p.id = neighbor
+    end
+  end
+  sessions[s.id] = nil
+  if last_id == s.id then last_id = neighbor or 1 end
+  for _, buf in ipairs({ s.output, s.input }) do
+    if api.nvim_buf_is_valid(buf) then api.nvim_buf_delete(buf, { force = true }) end
+  end
+  refresh()
+end
+
+local function display(id, target, cwd)
   local p = page()
-  display(p, get(id or p.id or last_id), "input")
+  local s = get(id or p.id or last_id, cwd)
+  if not p.wins then
+    p.code = api.nvim_get_current_win()
+    p.wins = open_windows(p.layout, s)
+  end
+  show_session(p, s)
+  if not s.job then
+    api.nvim_win_call(p.wins.output, function() session.start(s, refresh, close_session) end)
+    -- TermOpen handlers may have installed generic terminal mappings.
+    bind_keys(s)
+  end
+  last_id = s.id
+  refresh()
+  api.nvim_set_current_win(p.wins[target or "input"])
+  if target then vim.cmd.startinsert() else vim.cmd.stopinsert() end
+end
+
+function M.focus(id)
+  display(id, "input")
 end
 
 function M.interact(id)
-  local p = page()
-  display(p, get(id or p.id or last_id), "output")
+  display(id, "output")
 end
 
 function M.toggle(id)
   local p = page()
-  if p.wins and (not id or id == p.id) then hide(p) else M.focus(id) end
+  if p.wins and (not id or id == p.id) then hide(p) else display(id) end
 end
 
 local function layout(value)
@@ -355,6 +370,9 @@ end
 
 function M.setup(opts)
   local settings = vim.tbl_extend("force", config, opts or {})
+  assert(settings.shell == nil or (type(settings.shell) == "string" and settings.shell ~= ""), "Expected a shell executable")
+  assert(type(settings.shell_args) == "table" and vim.islist(settings.shell_args), "Expected a list of shell arguments")
+  for _, arg in ipairs(settings.shell_args) do assert(type(arg) == "string", "Expected a string shell argument") end
   assert(vim.tbl_contains(layouts, settings.layout), "Expected vertical, horizontal or float")
   for _, name in ipairs({ "float_width", "float_height" }) do
     local value = settings[name]
@@ -462,7 +480,7 @@ api.nvim_create_user_command("TermodeNew", function(cmd)
   end
   if cwd and vim.fn.isdirectory(cwd) == 0 then error("Termode: directory not found: " .. cwd) end
   local list = ids()
-  display(page(), get((list[#list] or 0) + 1, cwd), "input")
+  display((list[#list] or 0) + 1, "input", cwd)
 end, {
   nargs = "?",
   -- Built-in "dir" completion expands % before we can resolve the source window.

@@ -12,6 +12,7 @@
 - 你知道怎么退出terminal insert mode吗？我是说，不用搜索就知道吗？
 - 引号和括号补全？木有啊😂
 - color scheme？shell LSP support？真的木有啊😭😭
+- 配置、alias、function 都写在 `~/.bashrc` 里了，打开 `:terminal` 敲个 `ll`，「command not found」你气不气？
 - 管理切换shell真的很麻烦，bro
 - `:qa` 永远卡在 running terminal 上，`:qa` → failed → `:qa!`，just every f*king time!
 
@@ -42,6 +43,21 @@ require("termode").setup()
 
 ## 使用
 
+<p align="center">
+  <img src="vertical.png" alt="vertical">
+  <p> vertical layout </p>
+</p>
+
+<p align="center">
+  <img src="horizontal.png" alt="horizontal">
+  <p> horizontal layout </p>
+</p>
+
+<p align="center">
+  <img src="float.png" alt="float">
+  <p> float layout </p>
+</p>
+
 运行 `:TermodeHelp` 查看命令和当前绑定。
 
 ```text
@@ -61,7 +77,7 @@ vertical layout
 |---|---|
 | 打开帮助 | Normal 模式按 `<leader>t?`，或运行 `:TermodeHelp`。 |
 | 关闭帮助 | 在帮助弹窗中按 `q`。 |
-| 显示 / 隐藏终端 | `<leader>tt` 或 `:Termode` |
+| 显示 / 隐藏终端（打开时聚焦输入区，停在 Normal 模式） | `<leader>tt` 或 `:Termode` |
 | 聚焦输入区并进入 Insert 模式 | `<leader>ti`；在输出区按 `i`、`a`、`A`、`o`、`O`、`R`、`s`、`S` 或 `C` |
 | 指定会话 | 点击底部标签；也可在 `<leader>tt`、`<leader>ti`、`<leader>tI` 前加编号，如 `2<leader>ti`。不存在时创建 |
 | 执行命令 | Enter、Ctrl-S 或 `:w` |
@@ -72,7 +88,7 @@ vertical layout
 | 以交互模式进入终端 | `<leader>tI`；输入区按 Alt-I，输出区按 `I` |
 | 退出交互模式 | Ctrl-[ |
 | 中断前台命令 | 输入区或输出区的 Normal 模式按 Ctrl-C |
-| 新建 / 结束当前会话 | `:TermodeNew` / `:TermodeClose` |
+| 新建 / 结束当前会话 | `:TermodeNew` / `:TermodeClose`。关闭后优先切到左侧会话，最左侧会话关闭时切到右侧。最后一个会话退出时关闭面板。 |
 | 在指定目录新建 shell | `:TermodeNew ~/src/api`，目录支持 Tab 补全。省略参数时使用 Neovim 当前工作目录。 |
 | 在当前文件所在目录新建 shell | Normal 模式按 `<leader>tf`，或运行 `:TermodeNew %:p:h`。从面板调用时取本标签页最近的编辑窗口；文件未命名时会提示并取消创建。 |
 | 将当前 shell 的目录用于 Neovim | `` <leader>t` `` / `:TermodeCd tab` 设置当前标签页的目录；`<leader>t~` / `:TermodeCd global` 设置全局目录。省略参数时默认全局。 |
@@ -86,6 +102,9 @@ vertical layout
 
 ```lua
 opts = {
+  shell = nil,
+  shell_args = { "-l" },  -- 默认打开login shell(默认读rc和profile文件)，如果你不想要，置成{}即可
+
   layout = "vertical", -- vertical / horizontal / float
   -- 浮窗宽、高分别占编辑区的比例，取值均为 (0, 1]。
   float_width = 0.8,

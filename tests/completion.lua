@@ -4,7 +4,8 @@ local root = fn.getcwd()
 local tmp = fn.tempname()
 fn.mkdir(tmp .. "/space folder", "p")
 fn.mkdir(tmp .. "/second", "p")
-fn.writefile({ "PS1='ready> '" }, tmp .. "/.bashrc")
+fn.writefile({ [[source "$HOME/.bashrc"]] }, tmp .. "/.bash_profile")
+fn.writefile({ "PS1='ready> '", "HISTCONTROL=ignorespace" }, tmp .. "/.bashrc")
 fn.writefile({ "PROMPT='ready> '" }, tmp .. "/.zshrc")
 -- Ensure gre<Tab> has multiple matches even on a minimal PATH.
 for _, rc in ipairs({ "/.bashrc", "/.zshrc" }) do
@@ -23,7 +24,7 @@ for _, path in ipairs({ "/Library/Developer/CommandLineTools/usr/share/git-core/
   "/usr/share/bash-completion/completions/git" }) do
   if not git_bash and fn.filereadable(path) == 1 then git_bash = path end
 end
-local function check(shell)
+local function check(shell, login)
   local job = fn.jobstart({ vim.v.progpath, "--clean", "--headless", "--embed", "-i", "NONE" },
     { rpc = true, cwd = tmp, env = { HOME = tmp, ZDOTDIR = tmp } })
   local function call(method, ...) return vim.rpcrequest(job, method, ...) end
@@ -34,13 +35,15 @@ local function check(shell)
     assert(vim.wait(6500, test, 30), shell .. " " .. label .. ": " .. vim.inspect(draft()) .. " " ..
       lua("return vim.fn.execute('messages') .. vim.inspect(vim.api.nvim_buf_get_lines(vim.fn.winbufnr(vim.fn.winnr('k')),0,-1,false))"))
   end
-  lua([[local root, shell = ...
+  lua([[local root, shell, login = ...
     vim.opt.runtimepath:prepend(root)
-    vim.o.shell = shell
+    vim.o.shell = "/bin/sh"
     vim.o.columns = 200
-    require("termode").setup()
-    vim.cmd.Termode()
-  ]], root, shell)
+    local opts = { shell = shell }
+    if not login then opts.shell_args = {} end
+    require("termode").setup(opts)
+    require("termode").focus()
+  ]], root, shell, login)
   wait(function() return call("nvim_get_mode").mode == "i" end, "insert mode")
   keys("cd spa<Tab>")
   wait(function() return draft()[1]:match("space\\ folder/") end, "directory completion")
@@ -54,6 +57,24 @@ local function check(shell)
   set({ 'cd "spa"; echo after' }, 1, 7)
   keys("<Tab>")
   wait(function() return draft()[1] == 'cd "space folder/"; echo after' end, "quoted directory")
+  assert(lua("return vim.bo.filetype") == fn.fnamemodify(shell, ":t"))
+  local bash = shell:match("bash$")
+  local probe = bash and "shopt -q login_shell" or "[[ -o login ]]"
+  local startup = probe .. " && echo mode=login || echo mode=ordinary"
+  set({ startup }, 1, #startup)
+  keys("<CR>")
+  local expected = login and "mode=login" or "mode=ordinary"
+  wait(function()
+    return lua([[local buf = vim.fn.winbufnr(vim.fn.winnr("k"))
+      return vim.tbl_contains(vim.api.nvim_buf_get_lines(buf, 0, -1, false), ...)]], expected)
+  end, "shell login state")
+  if bash then
+    fn.delete(tmp .. "/history-check")
+    keys([[history -w "$HOME/history-check"<CR>]])
+    wait(function() return fn.filereadable(tmp .. "/history-check") == 1 end, "history snapshot")
+    local history = table.concat(fn.readfile(tmp .. "/history-check"), "\n")
+    assert(history:find(startup, 1, true) and not history:find("TERMODE_BASH_INIT", 1, true) and not history:find("/shell/completion.bash", 1, true), history)
+  end
   local install = shell:match("bash$") and "complete -W 'first second' tmprobe" or
     "compdef '_values candidates first second' tmprobe"
   set({ install }, 1, #install)
@@ -108,5 +129,8 @@ end
 local shells = { "/bin/bash", "/bin/zsh" }
 local bash = fn.exepath("bash")
 if bash ~= "/bin/bash" and bash ~= "" then shells[#shells + 1] = bash end
-for _, shell in ipairs(shells) do check(shell) end
+for _, shell in ipairs(shells) do
+  check(shell, true)
+  check(shell, false)
+end
 print("termode shell completion tests passed")

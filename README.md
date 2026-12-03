@@ -12,6 +12,7 @@ English · [简体中文](README.zh-CN.md)
 - Seriously, do you know how to get out of Terminal insert mode at the first place without any help?
 - Auto-close a quote or a bracket? don't you think about it.  😂
 - colorscheme? Shell LSP? what the f\*k is that dude. 😭😭
+- You put your settings, aliases, and functions in `~/.bashrc? Open `:terminal`, type `ll`, and a “command not found.” slap on your face. Bro WTF!
 - You don't know how many shell you opened, how to attach to the last one, right? I get you bro!
 - `:qa` → terminal job still running → `:qa!`. Just every f\*king time.
 
@@ -42,6 +43,21 @@ require("termode").setup()
 
 ## Usage
 
+<p align="center">
+  <img src="vertical.png" alt="vertical">
+  <p> vertical layout </p>
+</p>
+
+<p align="center">
+  <img src="horizontal.png" alt="horizontal">
+  <p> horizontal layout </p>
+</p>
+
+<p align="center">
+  <img src="float.png" alt="float">
+  <p> float layout </p>
+</p>
+
 Run `:TermodeHelp` to see the commands and your configured bindings.
 
 ```text
@@ -61,7 +77,7 @@ vertical layout
 |---|---|
 | Open help | `<leader>t?` in Normal mode, or `:TermodeHelp`. |
 | Close help | Press `q` in the help popup. |
-| Show or hide the terminal | `<leader>tt` or `:Termode` |
+| Show or hide the terminal (opens the draft in Normal mode) | `<leader>tt` or `:Termode` |
 | Focus the cmd draft in Insert mode | `<leader>ti`. From the output pane, press `i`, `a`, `A`, `o`, `O`, `R`, `s`, `S`, or `C`. |
 | Select a shell | Click its label, or prefix `<leader>tt`, `<leader>ti`, or `<leader>tI` with a number. `2<leader>ti` creates shell 2 if needed. |
 | Run the whole cmd  | Enter, Ctrl-S, or `:w` |
@@ -72,7 +88,7 @@ vertical layout
 | Send keystrokes directly to the shell | `<leader>tI`, Alt-I in the draft, or `I` in the output pane |
 | Leave interactive mode | Ctrl-[ |
 | Interrupt the foreground command | Ctrl-C in Normal mode in either pane |
-| Create / close a session | `:TermodeNew` / `:TermodeClose` |
+| Create / close a session | `:TermodeNew` / `:TermodeClose`. Closing a shell selects its left neighbor, or its right neighbor if it was first. The last shell closes the panel. |
 | Start a shell in a directory | `:TermodeNew ~/src/api`. Directory arguments support Tab completion. With no argument, the shell starts in Neovim’s current working directory. |
 | Start a shell beside the current file | `<leader>tf` in Normal mode, or `:TermodeNew %:p:h`. From either pane, termode uses this tab’s last editor window. An unnamed buffer gives an error and leaves the sessions as they are. |
 | Use the shell directory in Neovim | `` <leader>t` `` / `:TermodeCd tab` sets the current tab’s directory. `<leader>t~` / `:TermodeCd global` sets the global directory. `:TermodeCd` defaults to global. |
@@ -86,6 +102,9 @@ These are all the options and their defaults. Pass them to lazy.nvim as `opts`, 
 
 ```lua
 opts = {
+  shell = nil,
+  shell_args = { "-l" }, -- start a login shell(load all profile and rc) by default, switch to {} if you don't want it
+
   layout = "vertical", -- vertical / horizontal / float
   -- Float width and height are independent fractions of the editor size, each in (0, 1].
   float_width = 0.8,

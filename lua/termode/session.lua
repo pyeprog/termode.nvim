@@ -3,8 +3,9 @@ local map = require("termode.map")
 local M = {}
 
 function M.new(id, config, group)
+  local shell = config.shell or vim.o.shell
   local s = {
-    id = id, name = vim.fs.basename(vim.o.shell),
+    id = id, name = vim.fs.basename(shell), argv = vim.list_extend({ shell }, config.shell_args),
     output = api.nvim_create_buf(false, true),
     input = api.nvim_create_buf(false, true),
     history = {},
@@ -88,7 +89,7 @@ function M.new(id, config, group)
   for _, buf in ipairs({ s.input, s.output }) do
     map("n", config.interrupt_key, function() send("\003") end, buf)
   end
-  s.completion = require("termode.completion").attach(s, config.complete_key, group)
+  s.env = require("termode.completion").attach(s, config.complete_key, group)
   return s
 end
 
@@ -128,15 +129,21 @@ function M.start(s, refresh, close_session)
       M.read_cwd(s, update)
     end, 250)
   end
-  local job = vim.fn.jobstart(s.completion and s.completion.argv or { vim.o.shell }, {
+  -- Launch via env so Neovim leaves panel cleanup to our on_exit handler.
+  local argv = vim.list_extend({ "env" }, s.argv)
+  local job = vim.fn.jobstart(argv, {
     term = true,
-    env = s.completion and s.completion.env,
+    env = s.env,
     cwd = s.cwd,
     on_stdout = on_output,
     on_exit = function() vim.schedule(function() close_session(s) end) end,
   })
-  if job <= 0 then error("Termode: could not start " .. vim.o.shell) end
+  if job <= 0 then error("Termode: could not start " .. s.argv[1]) end
   s.job = job
+  if s.env and s.env.TERMODE_BASH_INIT then
+    -- A profile using the old startup hook may already have loaded the script.
+    vim.fn.chansend(job, ' [[ -z ${TERMODE_BASH_INIT-} ]] || builtin source "$TERMODE_BASH_INIT"\n')
+  end
   vim.bo[s.output].modifiable = false
 end
 

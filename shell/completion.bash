@@ -1,7 +1,5 @@
-# Interactive non-login Bash normally sources ~/.bashrc.
 _termode_dir=$TERMODE_BRIDGE_DIR
-unset TERMODE_BRIDGE_DIR
-[[ ! -r ~/.bashrc ]] || source ~/.bashrc
+unset TERMODE_BRIDGE_DIR TERMODE_BASH_INIT
 
 _termode_candidates() {
   local spec word=$2 prev=$3 arg action fn= cmd= prefix= suffix= filter=

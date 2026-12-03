@@ -1,6 +1,6 @@
 local api, uv = vim.api, vim.uv
 local M = {}
-local scripts = vim.fs.joinpath(vim.fs.dirname(debug.getinfo(1, "S").source:sub(2)), "../../shell")
+local scripts = vim.fn.fnamemodify(debug.getinfo(1, "S").source:sub(2), ":p:h:h:h") .. "/shell"
 
 local function read(path)
   local file = io.open(path, "rb")
@@ -164,16 +164,15 @@ function M.attach(s, key, group)
   end, s.input)
 
   local env = { TERMODE_BRIDGE_DIR = dir }
-  local argv = { vim.o.shell }
   if shell == "bash" then
-    vim.list_extend(argv, { "--rcfile", scripts .. "/completion.bash" })
+    env.TERMODE_BASH_INIT = scripts .. "/completion.bash"
   else
     env.TERMODE_BRIDGE_SCRIPT = scripts .. "/completion.zsh"
     env.TERMODE_ORIGINAL_ZDOTDIR = vim.env.ZDOTDIR or ""
     env.TERMODE_ORIGINAL_ZDOTDIR_SET = vim.env.ZDOTDIR and "1" or ""
     env.ZDOTDIR = scripts .. "/zsh"
   end
-  return { argv = argv, env = env }
+  return env
 end
 
 return M
