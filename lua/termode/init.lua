@@ -10,10 +10,11 @@ local config = { shell_args = { "-l" }, layouts = supported_layouts, toggle_key 
   new_file_dir_key = "<leader>tf", rename_key = "<leader>tr", renumber_key = "<leader>t#", layout_key = "<leader>tl",
   interact_key = "<leader>tI", input_interact_key = "<M-i>", leave_interact_key = "<C-[>",
   output_focus_keys = { "i", "a", "A", "o", "O", "R", "s", "S", "C" }, output_interact_key = "I",
-  history_prev_keys = { "<C-p>", "<Up>" }, history_next_keys = { "<C-n>", "<Down>" }, interrupt_key = "<C-c>" }
+  history_search_key = "<M-r>", history_prev_keys = { "<C-p>", "<Up>" }, history_next_keys = { "<C-n>", "<Down>" }, interrupt_key = "<C-c>" }
 local sessions, tabs = {}, {}
 local group = api.nvim_create_augroup("Termode", { clear = true })
 local last_id = 1
+local selected_layout = config.layouts[1]
 
 local commands = {
   { "cd_key", "TermodeCd global" }, { "tcd_key", "TermodeCd tab" },
@@ -47,7 +48,7 @@ local function page()
   local tab = api.nvim_get_current_tabpage()
   local p = find_page(tab)
   if p then return p end
-  tabs[tab] = { layout = config.layouts[1] }
+  tabs[tab] = {}
   return tabs[tab]
 end
 
@@ -286,7 +287,9 @@ local function display(id, target, cwd)
   local current = p.id or last_id
   if id and id ~= current and sessions[current] then target = nil end
   local s = get(id or current, cwd)
+  if p.wins and p.layout ~= selected_layout then hide(p) end
   if not p.wins then
+    p.layout = selected_layout
     p.code = api.nvim_get_current_win()
     p.wins = open_windows(p.layout, s)
     if p.layout == "tab" then p.view = api.nvim_get_current_tabpage() end
@@ -314,15 +317,6 @@ end
 function M.toggle(id)
   local p = page()
   if p.wins and (not p.view or p.view == api.nvim_get_current_tabpage()) and (not id or id == p.id) then hide(p) else display(id) end
-end
-
-local function layout(value)
-  if not vim.tbl_contains(supported_layouts, value) then error("Expected vertical, horizontal, float or tab") end
-  local p = page()
-  local visible = p.wins ~= nil
-  hide(p)
-  p.layout = value
-  if visible then display(p.id) end
 end
 
 api.nvim_create_autocmd("WinEnter", { group = group, callback = function()
@@ -377,7 +371,8 @@ local function maintain_layout()
       and a[1] + api.nvim_win_get_height(upper) + 1 == b[1]
   end
   if p.layout ~= "float" and not adjacent(w.output, w.input) then
-    layout(p.layout)
+    hide(p)
+    display(p.id)
   else
     resize_input(p)
   end
@@ -408,6 +403,7 @@ function M.setup(opts)
     assert(type(value) == "number" and value > 0 and value <= 1, name .. " must be in (0, 1]")
   end
   config = settings
+  if opts and opts.layouts then selected_layout = config.layouts[1] end
   refresh()
   for option, action in pairs({ toggle_key = M.toggle, focus_key = M.focus, interact_key = M.interact }) do
     map("n", config[option], function() action(vim.v.count > 0 and vim.v.count or nil) end)
@@ -434,6 +430,7 @@ api.nvim_create_user_command("TermodeHelp", function()
   for _, entry in ipairs({
     { "Input: execute (:w)", "submit_key" }, { "Input: newline (Insert)", "newline_key" },
     { "Input: shell completion", "complete_key" },
+    { "Input: search history", "history_search_key" },
     { "Input: up / older", "history_prev_keys" }, { "Input: down / newer", "history_next_keys" },
     { "Input: interact", "input_interact_key" }, { "Output: edit draft", "output_focus_keys" },
     { "Output: interact", "output_interact_key" }, { "Terminal: leave interaction", "leave_interact_key" },
@@ -463,12 +460,13 @@ api.nvim_create_user_command("Termode", function(cmd) M.toggle(cmd.count > 0 and
 api.nvim_create_user_command("TermodeLayout", function(cmd)
   local value = cmd.args
   if value == "" then
-    local current = page().layout
     local cycle = config.layouts
-    value = cycle[(vim.fn.index(cycle, current) + 1) % #cycle + 1]
-    if value == current then return end
+    value = cycle[(vim.fn.index(cycle, selected_layout) + 1) % #cycle + 1]
   end
-  layout(value)
+  assert(vim.tbl_contains(supported_layouts, value), "Expected vertical, horizontal, float or tab")
+  selected_layout = value
+  local p = page()
+  if p.wins then display(p.id) end
 end, { nargs = "?", complete = function() return supported_layouts end })
 api.nvim_create_user_command("TermodeCd", function(cmd)
   local scope = cmd.args

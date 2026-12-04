@@ -100,6 +100,7 @@ vertical layout
 | 执行命令 | Enter、Ctrl-S 或 `:w` |
 | 草稿补全 | Insert 模式按 Tab，候选来自当前 Bash 或 zsh 会话的补全规则。菜单里用 Tab 或 ↑/↓ 选择，Enter 确认，Ctrl-E 取消。补 Git 分支需要 shell 已加载 Git 补全。 |
 | 在草稿中换行 | Insert 模式按 Shift-Enter |
+| 搜索命令历史 | 在输入区按 Alt-R，输入关键字筛选当前会话从输入区提交过的命令，最近的排在最前。Enter 将选中命令填回草稿，Ctrl-E 恢复原草稿。 |
 | 向上 / 上一条历史 | ↑ 或 Ctrl-P；在首行再按，回到上一条命令 |
 | 向下 / 下一条历史 | ↓ 或 Ctrl-N；在末行再按，回到下一条命令 |
 | 以交互模式进入终端 | `<leader>tI`；输入区按 Alt-I，输出区按 `I` |
@@ -124,7 +125,7 @@ opts = {
   shell = nil,
   shell_args = { "-l" },  -- 默认打开login shell(默认读rc和profile文件)，如果你不想要，置成{}即可
 
-  layouts = { "vertical", "horizontal", "float", "tab" }, -- 首项为初始布局，<leader>tl 按列表顺序循环。
+  layouts = { "vertical", "horizontal", "float", "tab" }, -- 首项为初始布局。各标签页打开终端时共用最近选中的布局，<leader>tl 按列表顺序循环。
   -- 浮窗宽、高分别占编辑区的比例，取值均为 (0, 1]。
   float_width = 0.8,
   float_height = 0.8,
@@ -143,6 +144,7 @@ opts = {
   submit_key = { "<CR>", "<C-s>" },
   complete_key = "<Tab>", -- 设为 false 可使用自己的 Insert 模式 Tab 映射。
   newline_key = "<S-CR>", -- 终端无法区分 Enter 和 Shift-Enter 时可改为 "<C-j>"
+  history_search_key = "<M-r>",
   history_prev_keys = { "<C-p>", "<Up>" },
   history_next_keys = { "<C-n>", "<Down>" },
   interrupt_key = "<C-c>",

@@ -100,6 +100,7 @@ vertical layout
 | Run the whole cmd  | Enter, Ctrl-S, or `:w` |
 | Complete in the draft | Tab in Insert mode. Bash and zsh use the session’s shell completion rules. In the menu, use Tab or ↑/↓ to select, Enter to accept, and Ctrl-E to cancel. Git branch completion requires Git’s shell completions. |
 | Insert a newline   | Shift-Enter in Insert mode |
+| Search command history | Alt-R in the input buffer. Type to filter this session’s submitted commands, newest first. Enter recalls the selection for editing. Ctrl-E restores the draft. |
 | Move up / recall an older command | ↑ or Ctrl-P. At the first line, press again to recall the previous command. |
 | Move down / recall a newer command | ↓ or Ctrl-N. At the last line, press again to recall the next command. |
 | Send keystrokes directly to the shell | `<leader>tI`, Alt-I in the draft, or `I` in the output pane |
@@ -124,7 +125,7 @@ opts = {
   shell = nil,
   shell_args = { "-l" }, -- start a login shell(load all profile and rc) by default, switch to {} if you don't want it
 
-  layouts = { "vertical", "horizontal", "float", "tab" }, -- The first layout opens by default. <leader>tl cycles in this order.
+  layouts = { "vertical", "horizontal", "float", "tab" }, -- The first layout is the default. All tabs open the terminal in the last selected layout. <leader>tl cycles in this order.
   -- Float width and height are independent fractions of the editor size, each in (0, 1].
   float_width = 0.8,
   float_height = 0.8,
@@ -143,6 +144,7 @@ opts = {
   submit_key = { "<CR>", "<C-s>" },
   complete_key = "<Tab>", -- Set to false to keep your own Insert-mode Tab mapping.
   newline_key = "<S-CR>", -- Use "<C-j>" if your terminal sends Enter for both keys.
+  history_search_key = "<M-r>",
   history_prev_keys = { "<C-p>", "<Up>" },
   history_next_keys = { "<C-n>", "<Down>" },
   interrupt_key = "<C-c>",

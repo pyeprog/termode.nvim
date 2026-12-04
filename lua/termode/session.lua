@@ -86,6 +86,49 @@ function M.new(id, config, group)
   map("i", config.newline_key, "<CR>", s.input)
   map({ "n", "i" }, config.history_prev_keys, function() browse(-1) end, s.input)
   map({ "n", "i" }, config.history_next_keys, function() browse(1) end, s.input)
+  if config.history_search_key then
+    local search = "<Plug>(TermodeHistorySearch)"
+    local searching = false
+    map("i", search, function()
+      if searching then
+        if vim.fn.pumvisible() == 1 then api.nvim_feedkeys(vim.keycode("<C-n>"), "in", false) end
+        return
+      end
+      if #s.history == 0 then return end
+      local items, seen = {}, {}
+      for i = #s.history, 1, -1 do
+        local command = table.concat(s.history[i], "\n")
+        if not seen[command] then
+          seen[command] = true
+          items[#items + 1] = { word = command:gsub("\n", " ↵ "), user_data = i, dup = 1 }
+        end
+      end
+
+      local draft = api.nvim_buf_get_lines(s.input, 0, -1, false)
+      local cursor = api.nvim_win_get_cursor(0)
+      local options = vim.bo[s.input].completeopt
+      vim.bo[s.input].completeopt = "menuone,noselect,fuzzy,nosort"
+      vim.fn.complete(1, items)
+      searching = true
+      api.nvim_create_autocmd("CompleteDone", { group = group, buffer = s.input, once = true,
+        callback = function()
+          searching = false
+          vim.bo[s.input].completeopt = options
+          local reason = vim.v.event.reason
+          local lines = s.history[tonumber(vim.v.completed_item.user_data)]
+          if reason == "accept" and lines then
+            api.nvim_buf_set_lines(s.input, 0, -1, false, lines)
+            api.nvim_win_set_cursor(0, { #lines, #lines[#lines] })
+            s.index, s.saved = nil, nil
+          elseif reason == "cancel" then
+            api.nvim_buf_set_lines(s.input, 0, -1, false, draft)
+            api.nvim_win_set_cursor(0, cursor)
+          end
+        end })
+    end, s.input)
+    map("n", config.history_search_key, "a" .. search, s.input)
+    map("i", config.history_search_key, search, s.input)
+  end
   for _, buf in ipairs({ s.input, s.output }) do
     map("n", config.interrupt_key, function() send("\003") end, buf)
   end
