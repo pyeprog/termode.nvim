@@ -6,7 +6,7 @@ local supported_layouts = { "vertical", "horizontal", "float", "tab" }
 local config = { shell_args = { "-l" }, layouts = supported_layouts, toggle_key = "<leader>tt", focus_key = "<leader>ti", submit_key = { "<CR>", "<C-s>" },
   complete_key = "<Tab>", newline_key = "<S-CR>", show_hints = true, force_close_terminal = true, float_width = 0.8, float_height = 0.8, help_key = "<leader>t?",
   prev_key = "<leader>t<", next_key = "<leader>t>",
-  cd_key = "<leader>t~", tcd_key = "<leader>t`",
+  cd_key = "<leader>t`", tcd_key = "<leader>t~",
   new_file_dir_key = "<leader>tf", rename_key = "<leader>tr", renumber_key = "<leader>t#", layout_key = "<leader>tl",
   interact_key = "<leader>tI", input_interact_key = "<M-i>", leave_interact_key = "<C-[>",
   output_focus_keys = { "i", "a", "A", "o", "O", "R", "s", "S", "C" }, output_interact_key = "I",
@@ -233,10 +233,28 @@ local function open_windows(layout, s)
   return { output = output, input = input }
 end
 
+local function file_directory()
+  local p = page()
+  local win = api.nvim_get_current_win()
+  if p.wins and vim.tbl_contains(p.wins, win) then win = p.code end
+  if win and api.nvim_win_is_valid(win) then
+    local buf = api.nvim_win_get_buf(win)
+    local name = api.nvim_buf_get_name(buf)
+    if vim.bo[buf].buftype == "" and name ~= "" and not name:match("^%a[%w+.-]*://") then
+      return vim.fs.dirname(name)
+    end
+  end
+end
+
 local function get(id, cwd)
   if not sessions[id] then
     local s = session.new(id, config, group)
-    s.cwd = cwd or vim.fn.getcwd()
+    local dir = cwd or vim.fn.getcwd()
+    if vim.fn.isdirectory(dir) == 0 then
+      local file_dir = file_directory()
+      dir = file_dir and vim.fn.isdirectory(file_dir) == 1 and file_dir or vim.fn.expand("~")
+    end
+    s.cwd = dir
     sessions[id] = s
     api.nvim_create_autocmd({ "TermEnter", "TermLeave" }, {
       group = group, buffer = s.output, callback = function(ev)
@@ -489,29 +507,16 @@ api.nvim_create_user_command("TermodeCd", function(cmd)
   end)
 end, { nargs = "?", complete = function() return { "global", "tab" } end })
 
-local function file_directory()
-  local p = page()
-  local win = api.nvim_get_current_win()
-  if p.wins and vim.tbl_contains(p.wins, win) then win = p.code end
-  if win and api.nvim_win_is_valid(win) then
-    local buf = api.nvim_win_get_buf(win)
-    local name = api.nvim_buf_get_name(buf)
-    if vim.bo[buf].buftype == "" and name ~= "" and not name:match("^%a[%w+.-]*://") then
-      return vim.fs.dirname(name)
-    end
-  end
-  error("Termode: the current buffer has no file directory")
-end
-
 api.nvim_create_user_command("TermodeNew", function(cmd)
   local cwd
   if cmd.args == "%:p:h" then
     cwd = file_directory()
+    if not cwd then error("Termode: the current buffer has no file directory") end
   elseif cmd.args ~= "" then
     local path = cmd.args:gsub("\\ ", " ")
     cwd = vim.fn.fnamemodify(vim.fs.normalize(path), ":p")
+    if vim.fn.isdirectory(cwd) == 0 then error("Termode: directory not found: " .. cwd) end
   end
-  if cwd and vim.fn.isdirectory(cwd) == 0 then error("Termode: directory not found: " .. cwd) end
   local list = ids()
   display((list[#list] or 0) + 1, "input", cwd)
 end, {

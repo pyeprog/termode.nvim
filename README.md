@@ -109,7 +109,7 @@ vertical layout
 | Create / close a session | `:TermodeNew` / `:TermodeClose`. Closing a shell selects its left neighbor, or its right neighbor if it was first. The last shell closes the panel. |
 | Start a shell in a directory | `:TermodeNew ~/src/api`. Directory arguments support Tab completion. With no argument, the shell starts in Neovim’s current working directory. |
 | Start a shell beside the current file | `<leader>tf` in Normal mode, or `:TermodeNew %:p:h`. From either pane, termode uses this tab’s last editor window. An unnamed buffer gives an error and leaves the sessions as they are. |
-| Use the shell directory in Neovim | `` <leader>t` `` / `:TermodeCd tab` sets the current tab’s directory. `<leader>t~` / `:TermodeCd global` sets the global directory. `:TermodeCd` defaults to global. |
+| Use the shell directory in Neovim | `<leader>t~` / `:TermodeCd tab` sets the current tab’s directory. `` <leader>t` `` / `:TermodeCd global` sets the global directory. `:TermodeCd` defaults to global. |
 | Previous / next session | `<leader>t<` / `<leader>t>` or `:TermodePrev` / `:TermodeNext`. Stops at either end. |
 | Rename / renumber a session | `<leader>tr` / `<leader>t#`, or `:TermodeRename [name]` / `:TermodeRenumber [number]` |
 | Switch layouts | `<leader>tl` or `:TermodeLayout` cycles through layouts. Pass `vertical`, `horizontal`, `float`, or `tab` to pick one. Tab layout opens a full-screen terminal tab. Toggle it to return to the editor. |
@@ -153,7 +153,7 @@ opts = {
   leave_interact_key = "<C-[>",
   output_focus_keys = { "i", "a", "A", "o", "O", "R", "s", "S", "C" },
 
-  cd_key = "<leader>t~", tcd_key = "<leader>t`",
+  cd_key = "<leader>t`", tcd_key = "<leader>t~",
   new_file_dir_key = "<leader>tf",
   new_key = false, close_key = false,
   prev_key = "<leader>t<", next_key = "<leader>t>",

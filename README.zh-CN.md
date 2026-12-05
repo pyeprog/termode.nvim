@@ -109,7 +109,7 @@ vertical layout
 | 新建 / 结束当前会话 | `:TermodeNew` / `:TermodeClose`。关闭后优先切到左侧会话，最左侧会话关闭时切到右侧。最后一个会话退出时关闭面板。 |
 | 在指定目录新建 shell | `:TermodeNew ~/src/api`，目录支持 Tab 补全。省略参数时使用 Neovim 当前工作目录。 |
 | 在当前文件所在目录新建 shell | Normal 模式按 `<leader>tf`，或运行 `:TermodeNew %:p:h`。从面板调用时取本标签页最近的编辑窗口；文件未命名时会提示并取消创建。 |
-| 将当前 shell 的目录用于 Neovim | `` <leader>t` `` / `:TermodeCd tab` 设置当前标签页的目录；`<leader>t~` / `:TermodeCd global` 设置全局目录。省略参数时默认全局。 |
+| 将当前 shell 的目录用于 Neovim | `<leader>t~` / `:TermodeCd tab` 设置当前标签页的目录；`` <leader>t` `` / `:TermodeCd global` 设置全局目录。省略参数时默认全局。 |
 | 上一个 / 下一个会话 | `<leader>t<` / `<leader>t>` 或 `:TermodePrev` / `:TermodeNext`. 到边界时停在当前会话。 |
 | 改名 / 改编号 | `<leader>tr` / `<leader>t#`，或 `:TermodeRename [名称]` / `:TermodeRenumber [编号]` |
 | 切换布局 | `<leader>tl` 或 `:TermodeLayout` 循环切换；加 `vertical`、`horizontal`、`float` 或 `tab` 可直接指定。tab 布局独占一个标签页，再按终端开关键返回编辑窗口。 |
@@ -153,7 +153,7 @@ opts = {
   leave_interact_key = "<C-[>",
   output_focus_keys = { "i", "a", "A", "o", "O", "R", "s", "S", "C" },
 
-  cd_key = "<leader>t~", tcd_key = "<leader>t`",
+  cd_key = "<leader>t`", tcd_key = "<leader>t~",
   new_file_dir_key = "<leader>tf",
   new_key = false, close_key = false,
   prev_key = "<leader>t<", next_key = "<leader>t>",
