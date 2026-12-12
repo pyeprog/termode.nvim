@@ -1,4 +1,6 @@
-local job = vim.fn.jobstart({vim.v.progpath, "--clean", "--embed", "-i", "NONE"}, {rpc=true})
+local home = vim.fn.tempname()
+vim.fn.mkdir(home, "p")
+local job = vim.fn.jobstart({vim.v.progpath, "--clean", "--embed", "-i", "NONE"}, {rpc=true, env={HOME=home, ZDOTDIR=home}})
 local function request(method, ...) return vim.rpcrequest(job, method, ...) end
 local function run(code) return request("nvim_exec_lua", code, {}) end
 request("nvim_ui_attach", 100, 32, {rgb=true})
@@ -35,6 +37,33 @@ for _, layout in ipairs({ "horizontal", "float", "tab", "vertical" }) do
   expect_draft(2, "i")
 end
 panel = request("nvim_get_current_win")
+request("nvim_input", "echo<S-CR>ok")
+local output = run([[return vim.fn.win_getid(vim.fn.winnr("k"))]])
+local function expect_prefix(first, second, interactive)
+  assert(vim.wait(1000, function()
+    local state = run(([[
+      local pos = vim.fn.getwininfo(%d)[1]
+      return {vim.fn.screenstring(pos.winrow, pos.wincol), vim.fn.screenstring(pos.winrow + 1, pos.wincol),
+        vim.wo[%d].statusline:find("%%#TermodeSelectedShell#[2:", 1, true) ~= nil,
+        vim.wo[%d].statusline:match("^interactive") ~= nil}
+    ]]):format(panel, output, panel))
+    return vim.deep_equal(state, {first, second, true, interactive})
+  end), "expected input prefix " .. first)
+end
+expect_prefix("│", "❯", false)
+request("nvim_input", "<Esc>k")
+expect_prefix("❯", "│", false)
+request("nvim_input", "j")
+expect_prefix("│", "❯", false)
+request("nvim_input", "<M-i>")
+expect_prefix("│", "│", true)
+request("nvim_input", "<C-[>")
+assert(vim.wait(1000, function() return run([[return vim.fn.mode()]]) == "n" end))
+expect_prefix("│", "│", false)
+request("nvim_input", "i")
+expect_draft(2, "i")
+expect_prefix("│", "❯", false)
+run([[vim.api.nvim_buf_set_lines(0, 0, -1, false, {""})]])
 request("nvim_input", "exit<CR>")
 expect_draft(1, "n")
 assert(request("nvim_get_current_win") == panel)
@@ -63,25 +92,65 @@ local lines = run([[return vim.api.nvim_buf_get_lines(0,0,-1,false)]])
 assert(lines[2]:match("^%s+echo ok$") and lines[3]=="fi", vim.inspect(lines))
 request("nvim_input", "<CR>")
 assert(vim.wait(1000, function() return run([[return vim.api.nvim_buf_line_count(0)==1 and vim.fn.getline(1)==""]]) end))
--- Recall the multiline command alongside newer, duplicate entries.
+-- The older multiline command matches "true" more closely than the newer duplicate entries.
 for _ = 1, 2 do
-  request("nvim_input", "echo recent<CR>")
+  request("nvim_input", "echo recent t-r-u-e<CR>")
   assert(vim.wait(1000, function() return run([[return vim.fn.getline(1) == ""]]) end))
 end
-local options = run([[return vim.bo.completeopt]])
+local history = "termode://history/" .. request("nvim_get_current_buf")
+local function history_win() return request("nvim_call_function", "bufwinid", {history}) end
+local options = run([[return {vim.bo.completeopt, vim.bo.completefunc, vim.bo.iskeyword}]])
 request("nvim_input", "<Esc><M-r>")
-assert(vim.wait(1000, function() return run([[return vim.fn.pumvisible()]]) == 1 end))
-local items = run([[return vim.fn.complete_info().items]])
-assert(#items == 2 and items[1].word == "echo recent", vim.inspect(items))
-request("nvim_input", "true<CR>")
+assert(vim.wait(1000, function() return history_win() > 0 end))
+local items = request("nvim_buf_get_lines", request("nvim_win_get_buf", history_win()), 0, -1, false)
+assert(#items == 2 and items[#items] == "echo recent t-r-u-e", vim.inspect(items))
+request("nvim_input", "true")
+assert(vim.wait(1000, function() return run([[return vim.fn.getline(1) == "true"]]) end))
+request("nvim_input", "<CR>")
 assert(vim.wait(1000, function() return vim.deep_equal(run([[return vim.api.nvim_buf_get_lines(0,0,-1,false)]]), lines) end))
 run([[vim.api.nvim_buf_set_lines(0, 0, -1, false, {"rec"}); vim.api.nvim_win_set_cursor(0, {1, 3})]])
 request("nvim_input", "<M-r>ent<C-e>")
-assert(vim.wait(1000, function() return run([[return vim.fn.pumvisible() == 0 and vim.fn.getline(1) == "rec" and vim.fn.col(".") == 4]]) end))
-assert(run([[return vim.bo.completeopt]]) == options)
+assert(vim.wait(1000, function() return history_win() < 0 and run([[return vim.fn.getline(1) == "rec" and vim.fn.col(".") == 4]]) end))
+assert(vim.deep_equal(run([[return {vim.bo.completeopt, vim.bo.completefunc, vim.bo.iskeyword}]]), options))
 request("nvim_input", "<M-r>")
-assert(vim.wait(1000, function() return run([[return vim.fn.pumvisible()]]) == 1 end))
+assert(vim.wait(1000, function() return history_win() > 0 end))
 request("nvim_input", "<CR>")
-assert(vim.wait(1000, function() return run([[return vim.fn.getline(1) == "echo recent"]]) end))
+assert(vim.wait(1000, function() return run([[return vim.fn.getline(1) == "echo recent t-r-u-e"]]) end))
+request("nvim_input", "<C-u>")
+for i = 1, 20 do
+  request("nvim_input", ("echo rank%02d<CR>"):format(i))
+end
+local function history_rows()
+  local win = history_win()
+  if win < 0 then return {} end
+  return request("nvim_buf_get_lines", request("nvim_win_get_buf", win), 0, -1, false)
+end
+for _, above in ipairs({ true, false }) do
+  if not above then run([[vim.api.nvim_open_win(0, true, { relative = "editor", row = 1, col = 1, width = 40, height = 1, noautocmd = true })]]) end
+  request("nvim_input", "<M-r>")
+  assert(vim.wait(1000, function() return #history_rows() == 16 end), "expected 16 visible commands")
+  local rows = history_rows()
+  local top = request("nvim_win_get_position", history_win())[1]
+  local cursor_row = run([[return vim.fn.screenpos(0, vim.fn.line("."), 1).row - 1]])
+  assert(above and top + #rows == cursor_row or not above and top == cursor_row + 1, vim.inspect({above, top, cursor_row, rows}))
+  assert(rows[above and #rows or 1] == "echo rank20", vim.inspect(rows))
+  request("nvim_input", "<CR>")
+  assert(vim.wait(1000, function() return run([[return vim.fn.getline(1)]]) == "echo rank20" end))
+  request("nvim_input", "<C-u><M-r>")
+  request("nvim_input", above and "<Up><CR>" or "<Down><CR>")
+  assert(vim.wait(1000, function() return run([[return vim.fn.getline(1)]]) == "echo rank19" end))
+  request("nvim_input", "<C-u><M-r>rank01<CR>")
+  assert(vim.wait(1000, function() return run([[return vim.fn.getline(1)]]) == "echo rank01" end))
+  request("nvim_input", "<C-u>")
+end
+request("nvim_ui_try_resize", 80, 8)
+request("nvim_input", "<M-r>")
+assert(vim.wait(1000, function() local n = #history_rows(); return n > 0 and n < 8 end), "short screen")
+request("nvim_input", "unmatched")
+assert(vim.wait(1000, function() return history_win() < 0 end))
+request("nvim_input", "<C-u>rank01")
+assert(vim.wait(1000, function() return vim.deep_equal(history_rows(), {"echo rank01"}) end))
+request("nvim_input", "<C-e>")
+assert(vim.wait(1000, function() return history_win() < 0 and run([[return vim.fn.getline(1)]]) == "" end))
 vim.fn.jobstop(job)
 print("multiline input viewport passed")

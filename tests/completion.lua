@@ -11,6 +11,11 @@ fn.writefile({ "PROMPT='ready> '" }, tmp .. "/.zshrc")
 for _, rc in ipairs({ "/.bashrc", "/.zshrc" }) do
   fn.writefile({ "gretmode() { :; }" }, tmp .. rc, "a")
 end
+local old_command = "echo termode-history"
+local recent_command = "echo t-e-r-m-o-d-e-history"
+for _, name in ipairs({ "bash", "zsh" }) do
+  fn.writefile({ 'HISTFILE="$HOME/' .. name .. '-history"', 'HISTSIZE=1000', 'SAVEHIST=1000' }, tmp .. "/." .. name .. "rc", "a")
+end
 local repo = tmp .. "/second"
 local function git(...)
   local args = { "git", "-C", repo, ... }
@@ -25,6 +30,7 @@ for _, path in ipairs({ "/Library/Developer/CommandLineTools/usr/share/git-core/
   if not git_bash and fn.filereadable(path) == 1 then git_bash = path end
 end
 local function check(shell, login)
+  fn.writefile({ old_command, recent_command }, tmp .. "/" .. fn.fnamemodify(shell, ":t") .. "-history")
   local job = fn.jobstart({ vim.v.progpath, "--clean", "--headless", "--embed", "-i", "NONE" },
     { rpc = true, cwd = tmp, env = { HOME = tmp, ZDOTDIR = tmp } })
   local function call(method, ...) return vim.rpcrequest(job, method, ...) end
@@ -45,8 +51,33 @@ local function check(shell, login)
     require("termode").focus()
   ]], root, shell, login)
   wait(function() return call("nvim_get_mode").mode == "i" end, "insert mode")
+  local history = "termode://history/" .. call("nvim_get_current_buf")
+  local function history_open() return lua("return vim.fn.bufwinid(...) > 0", history) end
+  keys("<M-r>")
+  wait(history_open, "history on first search")
+  keys("termode-history<CR>")
+  wait(function() return draft()[1] == old_command end, "rank persisted history")
+  keys("<CR>")
+  wait(function() return draft()[1] == "" end, "submit recalled history")
+  keys("<M-r>")
+  wait(history_open, "merged history")
+  local occurrences = lua([[local count = 0
+    local name, command = ...
+    for _, word in ipairs(vim.api.nvim_buf_get_lines(vim.fn.bufnr(name), 0, -1, false)) do
+      if word == command then count = count + 1 end
+    end
+    return count]], history, old_command)
+  assert(occurrences == 1)
+  keys("<C-e>")
+  local direct = "echo directhistory"
+  lua([[local output = vim.fn.winbufnr(vim.fn.winnr("k"))
+    vim.api.nvim_chan_send(vim.b[output].terminal_job_id, (...) .. "\n")]], direct)
   keys("cd spa<Tab>")
   wait(function() return draft()[1]:match("space\\ folder/") end, "directory completion")
+  keys("<C-u>directhistory<M-r>")
+  wait(history_open, "history typed directly in the shell")
+  keys("<CR>")
+  wait(function() return draft()[1] == direct end, "recall direct shell command")
   local function set(lines, row, col)
     call("nvim_buf_set_lines", 0, 0, -1, false, lines)
     call("nvim_win_set_cursor", 0, { row, col })

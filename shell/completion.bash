@@ -1,5 +1,6 @@
 _termode_dir=$TERMODE_BRIDGE_DIR
-unset TERMODE_BRIDGE_DIR TERMODE_BASH_INIT
+_termode_history=$TERMODE_HISTORY_SEARCH _termode_complete=$TERMODE_SHELL_COMPLETE
+unset TERMODE_BRIDGE_DIR TERMODE_BASH_INIT TERMODE_HISTORY_SEARCH TERMODE_SHELL_COMPLETE
 
 _termode_candidates() {
   local spec word=$2 prev=$3 arg action fn= cmd= prefix= suffix= filter=
@@ -138,6 +139,12 @@ _termode_serve() {
 _termode_prompt() {
   local status=$? fifo
   [[ -d $_termode_dir ]] || return "$status"
+  if [[ -n $_termode_history ]]; then
+    # Mark record starts so embedded newlines and user timestamp formats are harmless.
+    HISTTIMEFORMAT=$'\036' builtin history > "$_termode_dir/history.tmp" &&
+      command mv -f "$_termode_dir/history.tmp" "$_termode_dir/history"
+  fi
+  [[ -n $_termode_complete ]] || return "$status"
   _termode_generation=$((${_termode_generation:-0} + 1))
   fifo=$_termode_dir/request.$_termode_generation
   command mkfifo -m 600 "$fifo" || return "$status"

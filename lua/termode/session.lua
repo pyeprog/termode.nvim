@@ -1,6 +1,20 @@
 local api = vim.api
 local map = require("termode.map")
 local M = {}
+local bash_init = ' [[ -z ${TERMODE_BASH_INIT-} ]] || builtin source "$TERMODE_BASH_INIT"'
+
+local function shell_history(s)
+  if not s.env then return {} end
+  local file = io.open(s.env.TERMODE_BRIDGE_DIR .. "/history", "rb")
+  if not file then return end
+  local data = file:read("*a")
+  file:close()
+  if s.name == "bash" then
+    -- Bash prefixes each entry with its number, modification flag and our record marker.
+    data = ("\n" .. data):gsub("\n *%d+[ *]+\30", "\0"):gsub("\n$", "")
+  end
+  return vim.split(data, "\0", { plain = true, trimempty = true })
+end
 
 function M.new(id, config, group)
   local shell = config.shell or vim.o.shell
@@ -31,16 +45,20 @@ function M.new(id, config, group)
     end
   end
 
+  local function run(command)
+    send(command .. "\n")
+    -- A terminal window follows incoming output while its cursor is on the last line.
+    local win = vim.fn.bufwinid(s.output)
+    if win ~= -1 then
+      api.nvim_win_set_cursor(win, { api.nvim_buf_line_count(s.output), 0 })
+    end
+  end
+
   local function submit()
     local lines = api.nvim_buf_get_lines(s.input, 0, -1, false)
     local command = table.concat(lines, "\n")
     if command:find("%S") then
-      send(command .. "\n")
-      -- A terminal window follows incoming output while its cursor is on the last line.
-      local win = vim.fn.bufwinid(s.output)
-      if win ~= -1 then
-        api.nvim_win_set_cursor(win, { api.nvim_buf_line_count(s.output), 0 })
-      end
+      run(command)
       table.insert(s.history, lines)
       api.nvim_buf_set_lines(s.input, 0, -1, false, { "" })
     end
@@ -48,7 +66,39 @@ function M.new(id, config, group)
     vim.bo[s.input].modified = false
   end
 
+  map("x", config.output_open_file_key, function()
+    local win, mode = api.nvim_get_current_win(), vim.fn.mode()
+    local first, last = vim.fn.getpos("v"), vim.fn.getpos(".")
+    local lines = vim.fn.getregion(first, last, { type = mode })
+    local path = #lines == 1 and vim.trim(lines[1]) or ""
+    if path == "" or path:find("%c") then return end
+    if path == "~" or vim.startswith(path, "~/") then
+      path = vim.fn.expand("~") .. path:sub(2)
+    end
+
+    local function open_file(absolute)
+      if absolute:find("%c") then return end
+      local stat = vim.uv.fs_stat(absolute)
+      if not stat or stat.type ~= "file" then return end
+      local argument = "'" .. absolute:gsub("'", [['\'']]) .. "'"
+      vim.cmd.normal({ args = { vim.keycode("<Esc>") }, bang = true })
+      run("\\" .. config.open_command .. " " .. argument)
+    end
+
+    if vim.startswith(path, "/") then
+      open_file(path)
+    else
+      M.read_cwd(s, function(cwd)
+        if api.nvim_get_current_win() ~= win or api.nvim_get_current_buf() ~= s.output or vim.fn.mode() ~= mode
+          or not vim.deep_equal(first, vim.fn.getpos("v")) or not vim.deep_equal(last, vim.fn.getpos(".")) then return end
+        if cwd then open_file(cwd .. "/" .. path) end
+      end)
+    end
+  end, s.output)
+
+  local history_menu
   local function browse(step)
+    if history_menu then return history_menu.move(step) end
     if vim.fn.pumvisible() == 1 then
       api.nvim_feedkeys(vim.keycode(step < 0 and "<C-p>" or "<C-n>"), "in", false)
       return
@@ -74,8 +124,14 @@ function M.new(id, config, group)
   end
 
   api.nvim_create_autocmd("BufWriteCmd", { group = group, buffer = s.input, callback = submit })
+  api.nvim_create_autocmd("WinEnter", { group = group, buffer = s.output, callback = function()
+    if vim.fn.winbufnr(vim.fn.winnr("#")) ~= s.input then return end
+    local row = vim.fn.prevnonblank(vim.fn.line("$"))
+    if row > 0 then api.nvim_win_set_cursor(0, { row, 0 }) end
+  end })
   map({ "n", "x" }, config.submit_key, submit, s.input)
   map("i", config.submit_key, function()
+    if history_menu then return history_menu.accept() end
     if vim.fn.pumvisible() == 1 then
       local accept = vim.fn.complete_info({ "selected" }).selected < 0 and "<C-n><C-y>" or "<C-y>"
       api.nvim_feedkeys(vim.keycode(accept), "in", false)
@@ -88,43 +144,44 @@ function M.new(id, config, group)
   map({ "n", "i" }, config.history_next_keys, function() browse(1) end, s.input)
   if config.history_search_key then
     local search = "<Plug>(TermodeHistorySearch)"
-    local searching = false
-    map("i", search, function()
-      if searching then
-        if vim.fn.pumvisible() == 1 then api.nvim_feedkeys(vim.keycode("<C-n>"), "in", false) end
-        return
-      end
-      if #s.history == 0 then return end
+    local function open_history(history)
       local items, seen = {}, {}
-      for i = #s.history, 1, -1 do
-        local command = table.concat(s.history[i], "\n")
-        if not seen[command] then
+      local function add(command)
+        if command ~= bash_init and not seen[command] then
           seen[command] = true
-          items[#items + 1] = { word = command:gsub("\n", " ↵ "), user_data = i, dup = 1 }
+          items[#items + 1] = { word = command:gsub("\n", " ↵ "), command = command }
         end
       end
 
-      local draft = api.nvim_buf_get_lines(s.input, 0, -1, false)
-      local cursor = api.nvim_win_get_cursor(0)
-      local options = vim.bo[s.input].completeopt
-      vim.bo[s.input].completeopt = "menuone,noselect,fuzzy,nosort"
-      vim.fn.complete(1, items)
-      searching = true
-      api.nvim_create_autocmd("CompleteDone", { group = group, buffer = s.input, once = true,
-        callback = function()
-          searching = false
-          vim.bo[s.input].completeopt = options
-          local reason = vim.v.event.reason
-          local lines = s.history[tonumber(vim.v.completed_item.user_data)]
-          if reason == "accept" and lines then
-            api.nvim_buf_set_lines(s.input, 0, -1, false, lines)
-            api.nvim_win_set_cursor(0, { #lines, #lines[#lines] })
-            s.index, s.saved = nil, nil
-          elseif reason == "cancel" then
-            api.nvim_buf_set_lines(s.input, 0, -1, false, draft)
-            api.nvim_win_set_cursor(0, cursor)
-          end
-        end })
+      for i = #s.history, 1, -1 do add(table.concat(s.history[i], "\n")) end
+      for i = #history, 1, -1 do add(history[i]) end
+      if #items == 0 then return end
+
+      history_menu = require("termode.history_menu").open(s.input, items, config.complete_key, function(command)
+        local lines = vim.split(command, "\n", { plain = true })
+        api.nvim_buf_set_lines(s.input, 0, -1, false, lines)
+        api.nvim_win_set_cursor(0, { #lines, #lines[#lines] })
+        s.index, s.saved = nil, nil
+      end, function() history_menu = nil end)
+    end
+
+    local pending = 0
+    map("i", search, function()
+      if history_menu then return history_menu.next() end
+      pending = pending + 1
+      local request, win = pending, api.nvim_get_current_win()
+      local deadline = vim.uv.now() + 4000
+      local function poll()
+        if request ~= pending or api.nvim_get_current_win() ~= win or api.nvim_get_current_buf() ~= s.input
+          or vim.fn.mode() ~= "i" then return end
+        local history = shell_history(s)
+        if history or #s.history > 0 or vim.uv.now() >= deadline then
+          open_history(history or {})
+        else
+          vim.defer_fn(poll, 20)
+        end
+      end
+      poll()
     end, s.input)
     map("n", config.history_search_key, "a" .. search, s.input)
     map("i", config.history_search_key, search, s.input)
@@ -132,7 +189,7 @@ function M.new(id, config, group)
   for _, buf in ipairs({ s.input, s.output }) do
     map("n", config.interrupt_key, function() send("\003") end, buf)
   end
-  s.env = require("termode.completion").attach(s, config.complete_key, group)
+  s.env = require("termode.completion").attach(s, config.complete_key, group, config.history_search_key)
   return s
 end
 
@@ -150,14 +207,14 @@ function M.read_cwd(s, callback)
 end
 
 -- Start inside the visible output window, so the PTY inherits its size.
-function M.start(s, refresh, close_session)
+function M.start(s, directory_changed, close_session)
   if s.job then return end
   local pending = false
   local function update(path)
     pending = false
     if path and path ~= s.cwd and api.nvim_buf_is_valid(s.output) then
       s.cwd = path
-      refresh()
+      directory_changed(s)
     end
   end
   -- Sample after terminal activity, including commands typed in interactive mode.
@@ -185,7 +242,7 @@ function M.start(s, refresh, close_session)
   s.job = job
   if s.env and s.env.TERMODE_BASH_INIT then
     -- A profile using the old startup hook may already have loaded the script.
-    vim.fn.chansend(job, ' [[ -z ${TERMODE_BASH_INIT-} ]] || builtin source "$TERMODE_BASH_INIT"\n')
+    vim.fn.chansend(job, bash_init .. "\n")
   end
   vim.bo[s.output].modifiable = false
 end

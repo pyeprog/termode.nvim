@@ -77,8 +77,8 @@ local function popup(choices, prefix, left, right, buf, group, apply)
   vim.fn.complete(start + 1, items)
 end
 
-function M.attach(s, key, group)
-  if not key or (s.name ~= "bash" and s.name ~= "zsh") then return end
+function M.attach(s, key, group, history_key)
+  if (not key and not history_key) or (s.name ~= "bash" and s.name ~= "zsh") then return end
   local shell = s.name
   local dir = vim.fn.tempname()
   assert(vim.fn.mkdir(dir, "", 448) == 1, "Termode: could not create completion directory")
@@ -163,7 +163,8 @@ function M.attach(s, key, group)
     poll()
   end, s.input)
 
-  local env = { TERMODE_BRIDGE_DIR = dir }
+  local env = { TERMODE_BRIDGE_DIR = dir, TERMODE_HISTORY_SEARCH = history_key and "1" or "",
+    TERMODE_SHELL_COMPLETE = key and "1" or "" }
   if shell == "bash" then
     env.TERMODE_BASH_INIT = scripts .. "/completion.bash"
   else

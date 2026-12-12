@@ -1,5 +1,6 @@
 typeset -g _termode_dir=$TERMODE_BRIDGE_DIR
-unset TERMODE_BRIDGE_DIR TERMODE_BRIDGE_SCRIPT TERMODE_ORIGINAL_ZDOTDIR TERMODE_ORIGINAL_ZDOTDIR_SET
+typeset -g _termode_history=$TERMODE_HISTORY_SEARCH _termode_complete=$TERMODE_SHELL_COMPLETE
+unset TERMODE_HISTORY_SEARCH TERMODE_SHELL_COMPLETE TERMODE_BRIDGE_DIR TERMODE_BRIDGE_SCRIPT TERMODE_ORIGINAL_ZDOTDIR TERMODE_ORIGINAL_ZDOTDIR_SET
 
 _termode_matches() {
   if (( _termode_index > 1 )) && [[ -n $compstate[old_list] ]]; then
@@ -37,6 +38,7 @@ _termode_request() {
 
 _termode_init() {
   precmd_functions=(${precmd_functions:#_termode_init})
+  [[ -n $_termode_complete ]] || return
   if (( ! $+functions[_main_complete] )); then
     autoload -Uz compinit
     compinit -i -D
@@ -52,3 +54,19 @@ _termode_init() {
 }
 typeset -ga precmd_functions
 precmd_functions+=(_termode_init)
+
+_termode_save_history() {
+  emulate -L zsh
+  [[ -d $_termode_dir ]] || return
+  local -A entries
+  entries=( "${(@kv)history}" )
+  local id
+  for id in ${(onk)entries}; do
+    print -rN -- "$entries[$id]"
+  done > "$_termode_dir/history.tmp" &&
+    command mv -f "$_termode_dir/history.tmp" "$_termode_dir/history"
+}
+if [[ -n $_termode_history ]]; then
+  zmodload zsh/parameter
+  precmd_functions+=(_termode_save_history)
+fi

@@ -1,0 +1,11 @@
+#!/bin/sh
+if [ "$#" -ne 1 ] || [ -z "$1" ]; then
+  printf 'usage: %s FILE\n' "${0##*/}" >&2
+  exit 2
+fi
+case $1 in
+  /*) file=$1 ;;
+  *) file=$PWD/$1 ;;
+esac
+encoded=$(printf '%s' "$file" | command -p base64 | command -p tr -d '\r\n')
+printf '\033]777;termode-open;%s;%s\007' "$TERMODE_OPEN_TOKEN" "$encoded"

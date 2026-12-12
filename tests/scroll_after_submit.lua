@@ -15,6 +15,12 @@ local function wait_for_line(text)
     return vim.tbl_contains(api.nvim_buf_get_lines(buf, 0, -1, false), text)
   end))
 end
+submit([[PS1=''; printf 'last output\n\n \n']])
+wait_for_line("last output")
+vim.cmd.wincmd("k")
+assert(api.nvim_get_current_win() == output and vim.fn.getline(".") == "last output",
+  "switching from input should land on the last nonblank output line")
+vim.cmd.wincmd("j")
 submit("seq 1 100")
 wait_for_line("100")
 api.nvim_set_current_win(output)

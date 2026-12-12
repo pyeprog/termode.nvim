@@ -86,33 +86,42 @@ vertical layout
 |                      | ~/src/termode              exec: Enter ... |
 |                      +--------------------------------------------+
 |                      | git diff -- README.md                      |  <- command input
-|                      | [1:zsh]   2:server                         |  <- shell sessions
+|                      | [1:src]  [2:server]                        |  <- shell sessions
 +----------------------+--------------------------------------------+
 ```
+
+shell 标签显示当前目录名，主目录显示 `~`，根目录显示 `/`。手动改名优先。终端标签页名为 `termode`，自定义 tabline 可读取 `t:termode_title`。
 
 | 操作 | 默认按键 / 命令 |
 |---|---|
 | 打开帮助 | Normal 模式按 `<leader>t?`，或运行 `:TermodeHelp`。 |
 | 关闭帮助 | 在帮助弹窗中按 `q`。 |
 | 显示 / 隐藏终端（打开时聚焦输入区，停在 Normal 模式） | `<leader>tt` 或 `:Termode` |
-| 聚焦输入区并进入 Insert 模式 | `<leader>ti`；在输出区按 `i`、`a`、`A`、`o`、`O`、`R`、`s`、`S` 或 `C` |
-| 指定会话 | 点击底部标签；也可在 `<leader>tt`、`<leader>ti`、`<leader>tI` 前加编号，如 `2<leader>ti`。不存在时创建 |
+| 聚焦输入区并进入 Insert 模式 | `<leader>ti`；在输出区按 `i`、`a`、`A`、`o`、`O` 或 `s` |
+| 清空终端待执行命令，进入输入区编辑 | 输出区 Normal 模式按 `cc`、`C`、`S`、`r` 或 `R` |
+| 清空终端待执行命令，留在原处 | 输出区 Normal 模式按 `dd` 或 `D` |
+| 把寄存器内容粘贴到输入区 | 输出区 Normal 模式按 `p` 粘贴在输入区光标之后，光标落在粘贴内容的开头。按 `P` 粘贴在光标之前，光标落在粘贴内容的末尾。 |
+| 打开选中的文件 | shell 处于空提示符时，在输出区用 Visual 模式选中文件路径，按回车通过 `\e` 打开文件。相对路径以 shell 当前目录为准，输入区草稿保留。目录和无效路径会被忽略。 |
+| 指定会话 | 点击终端与输入区之间的 shell 标签；也可在 `<leader>tt`、`<leader>ti`、`<leader>tI` 前加编号，如 `2<leader>ti`。不存在时创建 |
 | 执行命令 | Enter、Ctrl-S 或 `:w` |
 | 草稿补全 | Insert 模式按 Tab，候选来自当前 Bash 或 zsh 会话的补全规则。菜单里用 Tab 或 ↑/↓ 选择，Enter 确认，Ctrl-E 取消。补 Git 分支需要 shell 已加载 Git 补全。 |
 | 在草稿中换行 | Insert 模式按 Shift-Enter |
-| 搜索命令历史 | 在输入区按 Alt-R，输入关键字筛选当前会话从输入区提交过的命令，最近的排在最前。Enter 将选中命令填回草稿，Ctrl-E 恢复原草稿。 |
+| 搜索命令历史 | 在输入区按 Alt-R，可搜索当前输入区提交的命令，以及 Bash 或 Zsh 的历史（包括启动时加载的旧记录）。查询为空时优先显示输入区记录，各来源内按从新到旧排列；输入关键词后搜索全部记录，菜单最多显示 16 条。默认选中紧邻光标的最佳匹配，上弹时按 ↑、下弹时按 ↓ 可选下一条。Enter 将选中命令填回草稿，Ctrl-E 恢复原草稿。 |
 | 向上 / 上一条历史 | ↑ 或 Ctrl-P；在首行再按，回到上一条命令 |
 | 向下 / 下一条历史 | ↓ 或 Ctrl-N；在末行再按，回到下一条命令 |
 | 以交互模式进入终端 | `<leader>tI`；输入区按 Alt-I，输出区按 `I` |
 | 退出交互模式 | Ctrl-[ |
 | 中断前台命令 | 输入区或输出区的 Normal 模式按 Ctrl-C |
-| 新建 / 结束当前会话 | `:TermodeNew` / `:TermodeClose`。关闭后优先切到左侧会话，最左侧会话关闭时切到右侧。最后一个会话退出时关闭面板。 |
+| 新建 / 结束当前会话 | `<leader>tn` / `<leader>tx` 或 `:TermodeNew` / `:TermodeClose`。关闭后优先回到本标签页最近使用的其他会话。最后一个会话退出时关闭面板。 |
 | 在指定目录新建 shell | `:TermodeNew ~/src/api`，目录支持 Tab 补全。省略参数时使用 Neovim 当前工作目录。 |
 | 在当前文件所在目录新建 shell | Normal 模式按 `<leader>tf`，或运行 `:TermodeNew %:p:h`。从面板调用时取本标签页最近的编辑窗口；文件未命名时会提示并取消创建。 |
-| 将当前 shell 的目录用于 Neovim | `<leader>t~` / `:TermodeCd tab` 设置当前标签页的目录；`` <leader>t` `` / `:TermodeCd global` 设置全局目录。省略参数时默认全局。 |
+| 自动同步工作目录 | 切换 shell 或改变其目录时，当前标签页的工作目录随之更新。切换标签页或执行 `:cd`、`:tcd` 时，面板优先复用目标目录的 shell，没有匹配才新建。隐藏面板时，匹配推迟到下次打开。 |
+| 设置全局工作目录 | 用 Neovim 内置命令 `` :cd `=getcwd(-1, 0)` `` 将全局目录设为当前标签页的目录。 |
+| 跳到访问过的目录 | `<leader>tj` 预填 `:TermodeCd `。输入路径片段，按 Tab 模糊补全或 Ctrl-D 查看候选，回车切换当前标签页的 cwd。目录历史跨会话保存，新开的 Neovim 也能补全以前访问过的目录。 |
+| 清空目录历史 | `:TermodeClearCwdHistory` 清空所有会话共享的目录列表。 |
 | 上一个 / 下一个会话 | `<leader>t<` / `<leader>t>` 或 `:TermodePrev` / `:TermodeNext`. 到边界时停在当前会话。 |
 | 改名 / 改编号 | `<leader>tr` / `<leader>t#`，或 `:TermodeRename [名称]` / `:TermodeRenumber [编号]` |
-| 切换布局 | `<leader>tl` 或 `:TermodeLayout` 循环切换；加 `vertical`、`horizontal`、`float` 或 `tab` 可直接指定。tab 布局独占一个标签页，再按终端开关键返回编辑窗口。 |
+| 切换布局 | `<leader>tl` 或 `:TermodeLayout` 循环切换；加 `vertical`、`horizontal`、`float` 或 `tab` 可直接指定。纵向和横向分屏在各编辑标签页共用开关。tab 布局复用同一个终端标签页，在其中再次切换会返回刚才的编辑标签页。离开浮窗所在标签页时，浮窗自动收起。 |
 
 切换会话或布局后，焦点落在输入区，停在 Normal 模式。
 
@@ -123,13 +132,15 @@ vertical layout
 ```lua
 opts = {
   shell = nil,
+  open_command = "e", -- 在 termode 的 shell 里用 `e 文件名` 在当前 Neovim 打开文件；可自己设定命令名
   shell_args = { "-l" },  -- 默认打开login shell(默认读rc和profile文件)，如果你不想要，置成{}即可
 
   layouts = { "vertical", "horizontal", "float", "tab" }, -- 首项为初始布局。各标签页打开终端时共用最近选中的布局，<leader>tl 按列表顺序循环。
   -- 浮窗宽、高分别占编辑区的比例，取值均为 (0, 1]。
   float_width = 0.8,
   float_height = 0.8,
-  show_hints = true, -- 在路径栏显示当前按键提示
+  shell_highlight = "#FFAF00", -- 选中 shell 的标签背景色。可设为 #RRGGBB 颜色值，或设为 false 关闭高亮。
+  show_hints = true, -- 在输入区底栏右侧显示帮助快捷键
   -- :qa 时允许结束 termode 的 shell；未保存的普通文件仍会触发提示。
   force_close_terminal = true,
 
@@ -142,6 +153,7 @@ opts = {
   help_key = "<leader>t?", -- 全局 Normal 模式
 
   submit_key = { "<CR>", "<C-s>" },
+  output_open_file_key = "<CR>", -- 在输出区的 Visual 模式打开选中的文件，可设为 false 关闭。
   complete_key = "<Tab>", -- 设为 false 可使用自己的 Insert 模式 Tab 映射。
   newline_key = "<S-CR>", -- 终端无法区分 Enter 和 Shift-Enter 时可改为 "<C-j>"
   history_search_key = "<M-r>",
@@ -151,11 +163,13 @@ opts = {
   input_interact_key = "<M-i>",
   output_interact_key = "I",
   leave_interact_key = "<C-[>",
-  output_focus_keys = { "i", "a", "A", "o", "O", "R", "s", "S", "C" },
+  output_focus_keys = { "i", "a", "A", "o", "O", "s" },
+  output_change_keys = { "cc", "C", "S", "r", "R" },
+  output_delete_keys = { "dd", "D" },
 
-  cd_key = "<leader>t`", tcd_key = "<leader>t~",
+  jump_key = "<leader>tj",
   new_file_dir_key = "<leader>tf",
-  new_key = false, close_key = false,
+  new_key = "<leader>tn", close_key = "<leader>tx",
   prev_key = "<leader>t<", next_key = "<leader>t>",
   vertical_key = false, horizontal_key = false, float_key = false, tab_key = false,
 }
