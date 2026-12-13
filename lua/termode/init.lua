@@ -6,9 +6,9 @@ local supported_layouts = { "vertical", "horizontal", "float", "tab" }
 local config = { open_command = "e", shell_args = { "-l" }, layouts = supported_layouts, toggle_key = "<leader>tt", focus_key = "<leader>ti", submit_key = { "<CR>", "<C-s>" },
   complete_key = "<Tab>", newline_key = "<S-CR>", show_hints = true, force_close_terminal = true, float_width = 0.8, float_height = 0.8, help_key = "<leader>t?",
   shell_highlight = "#FFAF00", -- Selected shell background (#RRGGBB), or false to disable.
-  new_key = "<leader>tn", close_key = "<leader>tx",
+  switch_key = "<leader>ts", new_key = "<leader>tn", close_key = "<leader>tx",
   prev_key = "<leader>t<", next_key = "<leader>t>",
-  jump_key = "<leader>tj",
+  jump_key = "<leader>tj", sync_cwd = true,
   new_file_dir_key = "<leader>tf", rename_key = "<leader>tr", renumber_key = "<leader>t#", layout_key = "<leader>tl",
   interact_key = "<leader>tI", input_interact_key = "<M-i>", leave_interact_key = "<C-[>",
   output_focus_keys = { "i", "a", "A", "o", "O", "s" }, output_interact_key = "I",
@@ -129,16 +129,19 @@ api.nvim_create_autocmd({ "CursorMoved", "CursorMovedI" }, { group = group, patt
   callback = function() api.nvim__redraw({ win = api.nvim_get_current_win(), statuscolumn = true }) end })
 api.nvim_create_autocmd("OptionSet", { group = group, pattern = "laststatus", callback = refresh })
 
+local function has_editor(tab, wins)
+  return vim.iter(api.nvim_tabpage_list_wins(tab)):any(function(win)
+    return not vim.tbl_contains(wins, win) and api.nvim_win_get_config(win).relative == ""
+  end)
+end
+
 local function hide(p)
   local wins = p.wins
   local view = p.view
   local in_view = view == api.nvim_get_current_tabpage()
   if not wins then return end
-  if not view and #api.nvim_list_tabpages() == 1 then
-    local has_editor = vim.iter(api.nvim_tabpage_list_wins(0)):any(function(win)
-      return win ~= wins.input and win ~= wins.output and api.nvim_win_get_config(win).relative == ""
-    end)
-    if not has_editor then vim.cmd("topleft new") end
+  if not view and #api.nvim_list_tabpages() == 1 and not has_editor(0, wins) then
+    vim.cmd("topleft new")
   end
   p.wins, p.view = nil, nil
   if in_view then
@@ -441,8 +444,8 @@ local function recent_session(p, cwd)
   return best
 end
 
-local function match_directory(p, cwd)
-  local s = recent_session(p, cwd)
+local function select_session(p, cwd)
+  local s = recent_session(p, config.sync_cwd and cwd or nil)
   if s then return s end
   local list = ids()
   return get((list[#list] or 0) + 1, cwd)
@@ -464,7 +467,7 @@ local function set_tab_directory(win, path)
 end
 
 local function follow_shell(p, s)
-  if writing_directory or vim.fn.isdirectory(s.cwd) == 0 then return end
+  if not config.sync_cwd or writing_directory or vim.fn.isdirectory(s.cwd) == 0 then return end
   writing_directory = true
   local ok, err = pcall(function()
     set_tab_directory(p.wins.output, s.cwd)
@@ -478,7 +481,7 @@ local function shell_directory_changed(s)
   remember_directory(s.cwd)
   local tab = api.nvim_get_current_tabpage()
   local p = find_page(tab)
-  if p and p.wins and (not p.view or p.view == tab) and p.id == s.id and vim.fn.isdirectory(s.cwd) == 1 then
+  if config.sync_cwd and p and p.wins and (not p.view or p.view == tab) and p.id == s.id and vim.fn.isdirectory(s.cwd) == 1 then
     follow_shell(p, s)
     api.nvim_echo({ { "tcd sync to " .. s.cwd } }, true, {})
   end
@@ -541,7 +544,7 @@ local function display(id, target, cwd)
   local current = p.id or last_id
   if id and id ~= current and sessions[current] then target = nil end
   local dir = cwd or tab_directory()
-  local s = id and get(id, dir) or match_directory(p, dir)
+  local s = id and get(id, dir) or select_session(p, dir)
   if p.wins and p.layout ~= selected_layout then hide(p) end
   splits_open = selected_layout == "vertical" or selected_layout == "horizontal"
   if selected_layout == "tab" and p.view ~= api.nvim_get_current_tabpage() then
@@ -574,7 +577,7 @@ local function follow_tab(ev)
   if ev.event == "TabEnter" and p.view and p.code and api.nvim_win_is_valid(p.code) then
     cwd = tab_directory(api.nvim_win_get_tabpage(p.code))
   end
-  local s = match_directory(p, cwd)
+  local s = select_session(p, cwd)
   if s.id ~= p.id or api.nvim_win_get_buf(p.wins.input) ~= s.input then show_session(p, s) end
   remember_selection(p, s)
   follow_shell(p, s)
@@ -583,7 +586,7 @@ end
 
 api.nvim_create_autocmd("DirChanged", { group = group, callback = function(ev)
   if not vim.v.event.changed_window then remember_directory(vim.v.event.cwd) end
-  if ev.match ~= "window" then follow_tab(ev) end
+  if config.sync_cwd and ev.match ~= "window" then follow_tab(ev) end
 end })
 local departing_editor
 api.nvim_create_autocmd("TabLeave", { group = group, callback = function()
@@ -670,11 +673,23 @@ api.nvim_create_autocmd("ExitPre", { group = group, callback = function()
 end })
 
 api.nvim_create_autocmd("WinClosed", { group = group, callback = function(ev)
+  local closed = tonumber(ev.match)
   for tab, p in pairs(tabs) do
     local wins = p.wins
-    if wins and vim.tbl_contains(wins, tonumber(ev.match)) then
+    local panel = wins and vim.tbl_contains(wins, closed)
+    if panel or (wins and splits_open and api.nvim_win_get_tabpage(closed) == tab) then
       vim.schedule(function()
-        if tabs[tab] == p and p.wins == wins and api.nvim_tabpage_is_valid(tab) then hide_all() end
+        if tabs[tab] ~= p or p.wins ~= wins or not api.nvim_tabpage_is_valid(tab) then return end
+        if panel then
+          hide_all()
+        elseif #api.nvim_list_tabpages() > 1 and not has_editor(tab, wins) then
+          local active = api.nvim_get_current_tabpage() == tab
+          hide(p)
+          local next_page = tabs[api.nvim_get_current_tabpage()]
+          if active and next_page and next_page.code and api.nvim_win_is_valid(next_page.code) then
+            api.nvim_set_current_win(next_page.code)
+          end
+        end
       end)
     end
   end
@@ -763,6 +778,7 @@ function M.setup(opts)
   for option, action in pairs({ toggle_key = M.toggle, focus_key = M.focus, interact_key = M.interact }) do
     map("n", config[option], function() action(vim.v.count > 0 and vim.v.count or nil) end)
   end
+  map("n", config.switch_key, ":<C-U>TermodeSwitch ")
   map("n", config.jump_key, ":<C-U>TermodeCd ")
   for _, entry in ipairs(commands) do
     map("n", config[entry[1]], "<Cmd>" .. entry[2] .. "<CR>")
@@ -781,6 +797,7 @@ api.nvim_create_user_command("TermodeHelp", function()
   add(":TermodeCd {directory}", "jump_key")
   lines[#lines + 1] = ":TermodeClearCwdHistory"
   add(":Termode [count]", "toggle_key")
+  add(":TermodeSwitch {name} [n]", "switch_key")
   add("Focus input [count]", "focus_key")
   add("Interact [count]", "interact_key")
   for _, entry in ipairs(commands) do add(":" .. entry[2], entry[1]) end
@@ -818,6 +835,28 @@ api.nvim_create_user_command("TermodeHelp", function()
 end, {})
 
 api.nvim_create_user_command("Termode", function(cmd) M.toggle(cmd.count > 0 and cmd.count or nil) end, { count = 0 })
+api.nvim_create_user_command("TermodeSwitch", function(cmd)
+  local args = vim.trim(cmd.args)
+  local name, index = args:match("^(.-)%s+(%d+)$")
+  name = name or args
+  name = name:match('^"(.*)"$') or name
+
+  local matches = {}
+  for _, id in ipairs(ids()) do
+    if session_label(sessions[id]) == name then matches[#matches + 1] = id end
+  end
+  if #matches == 0 then error("Termode: session not found: " .. name) end
+  display(matches[math.max(1, math.min(tonumber(index) or 1, #matches))])
+end, { nargs = 1, complete = function(lead)
+  local names = {}
+  for _, session in pairs(sessions) do
+    local name = session_label(session)
+    if name:find('[%s"]') then name = '"' .. name .. '"' end
+    names[name] = true
+  end
+  local labels = vim.fn.sort(vim.tbl_keys(names))
+  return lead == "" and labels or vim.fn.matchfuzzy(labels, lead)
+end })
 api.nvim_create_user_command("TermodeLayout", function(cmd)
   local value = cmd.args
   if value == "" then

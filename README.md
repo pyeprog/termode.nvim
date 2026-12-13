@@ -2,36 +2,87 @@
 
 English · [简体中文](README.zh-CN.md)
 
-<p align="center">
-  <img src="img/raccoon.png" alt="termode">
-</p>
+termode.nvim lets you edit shell commands with familiar Vim motions and manage multiple shell sessions in Neovim.
 
-## Why Neovim’s built-in terminal sucks (biased for sure!) <img src="img/paw-prints.png" width="28" alt="">
+## Main features
 
-- Can you `ciw` to change a word? `"ap` to paste from register a? Bro, try `i` to insert at your cursor spot! Can you do that?
-- Seriously, do you know how to get out of Terminal insert mode at the first place without any help?
-- Auto-close a quote or a bracket? don't you think about it.  😂
-- colorscheme? Shell LSP? what the f\*k is that dude. 😭
-- You put your settings, aliases, and functions in `~/.bashrc`. Open `:terminal`, type `ll`, and Bash hits you with “command not found.” Seriously?
-- You don't know how many shell you opened, how to attach to the last one, right? I get you bro!
-- `:qa` → terminal job still running → `:qa!`. Just every f\*king time.
+### Edit multiline commands
 
-You don't need those fancy super plugin, all you need is just smooth input experience and shell management, is that too much to ask?
-This time let us finish this for once and for all.
+<img src="img/1.gif" width="100%" alt="Edit multiline commands">
 
-## What you get with termode.nvim
+Press `<leader>ti` to open the input buffer. Type a command, press Esc, then use `ciw` to change an argument or `"ap` to paste from register a. In Insert mode, press Shift-Enter to add a line and Enter to run the whole command.
 
-*The idea is to make the terminal work the way your hands already expect it to.*
+---
 
-- The command line is a Neovim buffer. Edit a multiline command with your usual motions, plugins, colorscheme, LSP, and autocomplete.
-- Press Tab for completions from your running Bash or zsh session. Vim’s own completions work alongside it: try `<C-x><C-o>` for suggestions from your language server or `<C-x><C-f>` for file paths.
-- Each shell starts as a login shell by default, so it picks up the settings and tools from your login configuration.
-- Keep your shells in one panel. Click a label or use a keybinding to jump between them.
-- Four layouts to fit your coding vibe.
+### Complete commands and search history
+
+<img src="img/2.gif" width="100%" alt="Complete commands and search history">
+
+Tab uses the running shell’s completion rules. Alt-R searches command history much like Ctrl-R in a shell. With a shell language server configured, press Ctrl-X Ctrl-O for syntax-aware completion.
+
+---
+
+### Manage shell sessions
+
+<img src="img/3.gif" width="100%" alt="Manage shell sessions">
+
+Start a new shell session with `<leader>tn`. Switch between sessions with `<leader>t<` or `<leader>t>`. Use `<leader>tr` to rename a session and `<leader>t#` to change its number. Jump directly to session 2 with `2<leader>ti`.
+
+---
+
+### Return to a recent directory
+
+<img src="img/4.gif" width="100%" alt="Return to a recent directory">
+
+Press `<leader>tj`, type part of a path, and press Tab to find matching directories in your history. Press Enter to switch to the selected directory. Your directory history is saved across Neovim restarts.
+
+---
+
+### Use interactive terminal programs
+
+<img src="img/5.gif" width="100%" alt="Use interactive terminal programs">
+
+Press Alt-I in the input buffer to send keys directly to the terminal. Scroll through a man page or control `htop`, then press `Ctrl-[` to leave interactive mode.
+
+---
+
+### Open files in the current Neovim instance
+
+<img src="img/6.gif" width="100%" alt="Open files in the current Neovim instance">
+
+Run `\e README.md` in the shell. The backslash bypasses any shell alias named `e`. Alternatively, wait for an empty shell prompt, select a file path in the output using Visual mode, and press Enter.
+
+---
+
+### Keep working directories in sync
+
+<img src="img/7.gif" width="100%" alt="Keep working directories in sync">
+
+Run `cd` in the shell to update the current Neovim tab’s working directory. When you switch tabs or run `:cd` or `:tcd`, termode reuses a shell in the target directory, starting one if needed.
+
+---
+
+### Switch layouts
+
+<img src="img/8.gif" width="100%" alt="Switch layouts">
+
+Press `<leader>tl` to cycle through a vertical split, a horizontal split, a floating window, and a dedicated terminal tab.
+
+---
+
+## Why I built termode
+
+I spend much of my day switching between Vim and a shell. I edit a few lines, run a test, read the output, and go back to the code. Neovim’s built-in `:terminal` lets me do all of that in one window, but I kept running into the same problems.
+
+When editing a long command, I’d reach for `ciw` to replace an argument or `"ap` to paste a path I’d just copied from my code. In `:terminal`, the shell handles the command line. Switching to Normal mode let me browse the output, but I couldn’t use those same Vim commands to edit what I was about to run.
+
+With several shells open, I had to remember which one was running the server, which one I used for tests, and which buffer held the shell I’d just left. Switching projects added another step. After I ran `cd` in the shell, Neovim still had its old working directory. To open a file by relative path in the new project, I had to change directories again in Neovim. If I switched projects in Neovim first, I had to find the right shell.
+
+I wanted to edit commands the way I edit code while keeping my shell’s completion and history. When I returned to a project, I wanted to pick up where I’d left off in the same shell. That’s why I built termode.
 
 ## Install
 
-### lazy.nvim
+### Using lazy.nvim
 
 ```lua
 {
@@ -42,88 +93,107 @@ This time let us finish this for once and for all.
 }
 ```
 
-### Native Neovim package
+See [Configuration](#configuration) for all available options.
 
-Run `:echo stdpath("data")` to find your data directory. Place or symlink the plugin under `site/pack/local/opt/termode` inside it, then add these lines to `init.lua`. [Neovim packages](https://neovim.io/doc/user/pack/)
+### Using Neovim’s built-in package manager
+
+Run `:echo stdpath("data")` to find Neovim’s data directory. Install the plugin at `site/pack/local/opt/termode` under that directory, or create a symlink there pointing to the plugin. Then add these lines to `init.lua`. See [Neovim packages](https://neovim.io/doc/user/pack/) for details.
 
 ```lua
 vim.cmd.packadd("termode")
 require("termode").setup()
 ```
 
-## Layout
+## Layouts
 
-<p align="center">
-  <img src="img/vertical.png" alt="vertical">
-  <span> vertical layout </span>
-</p>
+Press `<leader>tl` or run `:TermodeLayout` to cycle through layouts. To choose one directly, run a command such as `:TermodeLayout float`.
 
-<p align="center">
-  <img src="img/horizontal.png" alt="horizontal">
-  <span> horizontal layout </span>
-</p>
+| Vertical split | Horizontal split |
+|---|---|
+| ![Vertical split](img/vertical.png) | ![Horizontal split](img/horizontal.png) |
+| Floating window | Terminal tab |
+| ![Floating window](img/float.png) | ![Terminal tab](img/tab.png) |
 
-<p align="center">
-  <img src="img/float.png" alt="float">
-  <span> float layout </span>
-</p>
+All four layouts support multiline commands.
 
-<p align="center">
-  <img src="img/tab.png" alt="tab">
-  <span> tab layout </span>
-</p>
+## Quick start
 
-## Usage <img src="img/keyboard.png" width="32" alt="">
+1. Press `<leader>t?` to see the available commands and key bindings. Press `q` to close help.
+2. Press `<leader>ti` to open the panel in Insert mode.
+3. Type `git status --short` and press Enter. The output appears above the input.
+4. Press Alt-R to search your history. Select `git status --short` and press Enter to bring it back for editing.
 
-Run `:TermodeHelp` to see the commands and your configured bindings.
-
-```text
-vertical layout
-+----------------------+--------------------------------------------+
-|                      | $ git status --short                       |  <- shell output
-|         your         |  M README.md                               |
-|         code         |                                            |
-|                      | ~/src/termode              exec: Enter ... |
-|                      +--------------------------------------------+
-|                      | git diff -- README.md                      |  <- command input
-|                      | [1:src]  [2:server]                        |  <- shell sessions
-+----------------------+--------------------------------------------+
-```
-
-Each shell label shows its directory name, `~` for home, or `/` for root. A manual rename takes precedence. The terminal tab is labeled `termode`. Custom tablines can read `t:termode_title`.
+## Controls
 
 | Action | Default key or command |
 |---|---|
-| Open help | `<leader>t?` in Normal mode, or `:TermodeHelp`. |
-| Close help | Press `q` in the help popup. |
-| Show or hide the terminal (opens the draft in Normal mode) | `<leader>tt` or `:Termode` |
-| Focus the cmd draft in Insert mode | `<leader>ti`. From the output pane, press `i`, `a`, `A`, `o`, `O`, or `s`. |
-| Clear the pending shell command and edit the draft | `cc`, `C`, `S`, `r`, or `R` in output Normal mode |
-| Clear the pending shell command and stay in output | `dd` or `D` in output Normal mode |
-| Put register contents into the draft | In output Normal mode, `p` puts after the draft cursor and moves to the start of the pasted text. `P` puts before the draft cursor and moves to the end. |
-| Open a selected file | Select a file path in output Visual mode and press Enter while the shell is at an empty prompt. The file opens via `\e`, and the input draft is preserved. Relative paths use the shell's current directory. Directories and invalid paths are ignored. |
-| Select a shell | Click its label, or prefix `<leader>tt`, `<leader>ti`, or `<leader>tI` with a number. `2<leader>ti` creates shell 2 if needed. |
-| Run the whole cmd  | Enter, Ctrl-S, or `:w` |
-| Complete in the draft | Tab in Insert mode. Bash and zsh use the session’s shell completion rules. In the menu, use Tab or ↑/↓ to select, Enter to accept, and Ctrl-E to cancel. Git branch completion requires Git’s shell completions. |
-| Insert a newline   | Shift-Enter in Insert mode |
-| Search command history | Alt-R in the input buffer. Searches commands submitted from this input buffer and, in Bash and Zsh, the running shell’s history, including entries loaded at startup. With an empty query, input-buffer commands appear first, newest first within each source. Typing searches the full history and shows up to 16 matches. The best match is selected next to the cursor. Press ↑ in an upward-opening menu or ↓ in a downward-opening menu for the next match. Enter recalls the selection for editing. Ctrl-E restores the draft. |
-| Move up / recall an older command | ↑ or Ctrl-P. At the first line, press again to recall the previous command. |
-| Move down / recall a newer command | ↓ or Ctrl-N. At the last line, press again to recall the next command. |
-| Send keystrokes directly to the shell | `<leader>tI`, Alt-I in the draft, or `I` in the output pane |
+| Show or hide the panel | `<leader>tt` or `:Termode` |
+| Cycle through layouts | `<leader>tl` or `:TermodeLayout` |
+| Choose a layout | `:TermodeLayout vertical`, `:TermodeLayout horizontal`, `:TermodeLayout float`, or `:TermodeLayout tab`. Use Tab to complete the name. |
+| Edit the command in Insert mode | `<leader>ti`. From the output pane, press `i`, `a`, `A`, `o`, `O`, or `s`. |
+| Send keystrokes directly to the shell | `<leader>tI`, Alt-I in the input buffer, or `I` in the output pane |
 | Leave interactive mode | Ctrl-[ |
 | Interrupt the foreground command | Ctrl-C in Normal mode in either pane |
-| Create / close a session | `<leader>tn` / `<leader>tx` or `:TermodeNew` / `:TermodeClose`. Closing a shell prefers the last other session used in this tab. The last shell closes the panel. |
-| Start a shell in a directory | `:TermodeNew ~/src/api`. Directory arguments support Tab completion. With no argument, the shell starts in Neovim’s current working directory. |
-| Start a shell beside the current file | `<leader>tf` in Normal mode, or `:TermodeNew %:p:h`. From either pane, termode uses this tab’s last editor window. An unnamed buffer gives an error and leaves the sessions as they are. |
-| Sync working directories | Selecting a shell or changing its directory updates the current tab’s working directory. Switching tabs or running `:cd` or `:tcd` reuses a shell in the target directory, starting one if needed. Hidden panels match the directory when reopened. |
-| Set the global working directory | Use Neovim’s native command `` :cd `=getcwd(-1, 0)` `` to set the global directory to the current tab’s directory. |
-| Jump to a visited directory | `<leader>tj` pre-fills `:TermodeCd `. Type part of a path, use Tab to complete or Ctrl-D to list matches, then Enter to change the current tab’s cwd. Directory history carries over to new Neovim sessions. |
-| Clear saved directory history | `:TermodeClearCwdHistory` clears the directory list shared by all sessions. |
-| Previous / next session | `<leader>t<` / `<leader>t>` or `:TermodePrev` / `:TermodeNext`. Stops at either end. |
-| Rename / renumber a session | `<leader>tr` / `<leader>t#`, or `:TermodeRename [name]` / `:TermodeRenumber [number]` |
-| Switch layouts | `<leader>tl` or `:TermodeLayout` cycles through layouts. Pass `vertical`, `horizontal`, `float`, or `tab` to pick one. Vertical and horizontal panels follow you across editor tabs. Tab layout shares one terminal tab; toggle there to return to the editor tab you came from. Floats hide when you leave their tab. |
+| Open help | `<leader>t?` in Normal mode, or `:TermodeHelp`. |
+| Close help | Press `q` in the help popup. |
 
-Switching sessions or layouts focuses the command draft in Normal mode.
+In the `tab` layout, press `<leader>tt` in the terminal tab to return to the previous editor tab.
+
+### Editing and history
+
+| Action | Default key or command |
+|---|---|
+| Run the entire command | Enter or Ctrl-S in Normal, Insert, or Visual mode, or `:w`. In Visual mode, termode runs the entire buffer even if you select only part of it. |
+| Insert a newline | Shift-Enter in Insert mode |
+| Complete a command | Press Tab in Insert mode to use the current Bash or Zsh session’s completion rules. In the menu, use Tab or ↑/↓ to select, Enter to accept, and Ctrl-E to cancel. To complete branch names, enable Git completion in your shell. |
+| Search history | Alt-R, then type to filter. Enter loads a command for editing. Ctrl-E restores the draft. |
+| Navigate history matches | Press Alt-R again or Tab for the next match. Use ↑ / ↓ or Ctrl-P / Ctrl-N to move through the list. |
+| Accept a history or completion item | Press Enter, Ctrl-S, or Ctrl-Y to insert the selected item. Press Enter again to run the command. |
+| Move up / recall an older command | ↑ or Ctrl-P. At the first line, press again to recall the previous command. |
+| Move down / recall a newer command | ↓ or Ctrl-N. At the last line, press again to recall the next command. |
+
+Alt-R searches both the commands you’ve run from the input buffer and your Bash or Zsh history, including entries loaded at startup. With an empty query, commands from the input buffer appear first. The menu shows up to 16 matches.
+
+### Output and files
+
+| Action | Default key or command |
+|---|---|
+| Clear the pending shell command and edit the draft | `cc`, `C`, `S`, `r`, or `R` in Normal mode in the output pane |
+| Clear the pending shell command and stay in output | `dd` or `D` in Normal mode in the output pane |
+| Paste from a register into the input buffer | In the output pane, press `p` in Normal mode to paste after the input cursor, or `P` to paste before it. The cursor lands at the start of the pasted text with `p` and at the end with `P`. You can specify a register and a count, as in `"a2p`. |
+| Open a file from the output | At an empty shell prompt, select a path in Visual mode and press Enter. |
+| Open a file from the shell | Run `\e README.md` in a termode shell to open the file in the current Neovim instance. Set `open_command` to rename `e`. |
+
+Relative paths start in the shell’s working directory. Opening a file preserves the draft. Directories and invalid paths are ignored.
+
+### Sessions
+
+Each shell label shows its directory name, `~` for home, or `/` for root. A manual rename takes precedence.
+
+| Action | Default key or command |
+|---|---|
+| Create / close a session | `<leader>tn` / `<leader>tx` or `:TermodeNew` / `:TermodeClose`. When you close a session, termode returns to the most recently used remaining session in this tab, if available. Closing the last session hides the panel. |
+| Select a shell | Click its label between the output and input panes, or prefix `<leader>tt`, `<leader>ti`, or `<leader>tI` with a number. `2<leader>ti` creates shell 2 if needed. |
+| Toggle a numbered session | `:2Termode` or `2<leader>tt` shows session 2 or hides the panel if session 2 is already visible. |
+| Switch by name | `<leader>ts` pre-fills `:TermodeSwitch `. Tab completes names and quotes those containing spaces. `:TermodeSwitch build 2` selects the second `build` in ascending session number order. Omit the index or use 0 for the first match. Larger indices stop at the last match. `:TermodeSwitch "build 2" 3` selects the third session named `build 2`. An exact match keeps the panel open. Unknown names never create sessions. |
+| Previous / next session | `<leader>t<` / `<leader>t>` or `:TermodePrev` / `:TermodeNext`. Navigation stops at either end. |
+| Rename / renumber a session | `<leader>tr` / `<leader>t#`, or `:TermodeRename [name]` / `:TermodeRenumber [number]` |
+| Start a shell in a directory | `:TermodeNew ~/src/api`. Directory arguments support Tab completion. With no argument, the shell starts in Neovim’s current working directory. |
+| Start a shell in the current file’s directory | `<leader>tf` in Normal mode, or `:TermodeNew %:p:h`. From either pane, termode uses the last editor window you visited in this tab. If the buffer has no filename, termode reports an error without creating a session. |
+
+Omit the name or number to get a prompt. Choose an unused positive session number.
+
+### Working directories
+
+Selecting a shell or changing its directory updates the current tab’s working directory. Switching tabs or running `:cd` or `:tcd` reuses a shell in the target directory, starting one if needed. If the panel is hidden, termode waits until you reopen it to find a matching shell.
+
+Set `sync_cwd = false` to keep Neovim and shell directories independent. Each tab remembers its last shell. New shells still start in the current working directory unless you specify another path. Shell directory tracking, history, and relative paths still work.
+
+| Action | Default key or command |
+|---|---|
+| Jump to a visited directory | `<leader>tj` pre-fills `:TermodeCd `. Type part of a path, press Tab for fuzzy completion or Ctrl-D to list matches, then press Enter to change the current tab’s working directory. Directory history carries over to new Neovim sessions. |
+| Clear saved directory history | `:TermodeClearCwdHistory` clears the directory list shared by all sessions. |
+| Set the global working directory | Use Neovim’s native command `` :cd `=getcwd(-1, 0)` `` to set the global directory to the current tab’s directory. |
 
 ## Configuration
 
@@ -132,19 +202,21 @@ These are all the options and their defaults. Pass them to lazy.nvim as `opts`, 
 ```lua
 opts = {
   shell = nil,
-  open_command = "e", -- Run ·e FILE· in a termode shell to open it in this Neovim. You can set your unique command name.
-  shell_args = { "-l" }, -- start a login shell(load all profile and rc) by default, switch to {} if you don't want it
+  open_command = "e", -- Shell command for opening files in Neovim.
+  shell_args = { "-l" }, -- Start a login shell by default. Use {} to omit the login flag.
 
   layouts = { "vertical", "horizontal", "float", "tab" }, -- The first layout is the default. All tabs open the terminal in the last selected layout. <leader>tl cycles in this order.
   -- Float width and height are independent fractions of the editor size, each in (0, 1].
   float_width = 0.8,
   float_height = 0.8,
-  shell_highlight = "#FFAF00", -- Selected shell background. Use a #RRGGBB color or false to disable highlighting.
+  shell_highlight = "#FFAF00", -- Background color of the selected session label. Use a #RRGGBB color or false to disable highlighting.
   show_hints = true, -- Show the help shortcut in the input footer.
-  -- Let :qa close termode shells. Neovim still checks for unsaved files.
+  sync_cwd = true, -- Keep the shell and the current tab in the same directory.
+  -- Allow :qa to close termode shells. Neovim still checks for unsaved files.
   force_close_terminal = true,
 
   toggle_key = "<leader>tt",
+  switch_key = "<leader>ts",
   focus_key = "<leader>ti",
   interact_key = "<leader>tI",
   rename_key = "<leader>tr",
@@ -175,21 +247,35 @@ opts = {
 }
 ```
 
-## Shell LSP
+## Config Shell LSP
 
-The command draft uses your shell’s filetype. Shuck supports sh, Bash, and zsh. Mason installs it, and mason-lspconfig enables the configuration provided by nvim-lspconfig. [mason-lspconfig.nvim](https://github.com/mason-org/mason-lspconfig.nvim) · [Shuck configuration](https://github.com/neovim/nvim-lspconfig/blob/master/lsp/shuck.lua)
+Shell completion works without any extra plugins. Press Tab to get suggestions from your running Bash or Zsh session. For suggestions based on the code in your input buffer and diagnostics as you type, you can also connect a language server through Neovim’s built-in Language Server Protocol (LSP) client.
 
-Add this to your lazy.nvim plugin specs:
+### What each tool does
 
-```lua
-{
-  "mason-org/mason-lspconfig.nvim",
-  dependencies = {
-    { "mason-org/mason.nvim", opts = {} },
-    "neovim/nvim-lspconfig",
-  },
-  opts = { ensure_installed = { "shuck" } },
-}
-```
+- [Shuck](https://github.com/ewhauser/shuck) is the language server. It analyzes sh, Bash, and Zsh code and sends suggestions and diagnostics to Neovim.
+- [Mason](https://github.com/mason-org/mason.nvim) installs the Shuck executable and makes it available to Neovim.
+- [nvim-lspconfig](https://github.com/neovim/nvim-lspconfig/blob/master/lsp/shuck.lua) tells Neovim how to start Shuck and which filetypes it supports.
+- [mason-lspconfig](https://github.com/mason-org/mason-lspconfig.nvim) connects Mason to Neovim’s LSP client. It asks Mason to install the servers you list and enables installed servers by default.
 
-On the first run, open `:Mason` to see installation progress. Once it finishes, run `:checkhealth vim.lsp` from the termode input buffer to check that Shuck is attached. Press Ctrl-X Ctrl-O for LSP completion and Tab for shell completion.
+### Set up Shuck with lazy.nvim
+
+This example assumes Neovim 0.11.3 or later and [lazy.nvim](https://lazy.folke.io/). If you already use mason-lspconfig, add `"shuck"` to your existing `ensure_installed` list and skip to step 2.
+
+1. **Add the plugins.** Put this entry alongside termode in your lazy.nvim plugin list, outside termode’s `opts` table.
+
+   ```lua
+   {
+     "mason-org/mason-lspconfig.nvim",
+     dependencies = {
+       { "mason-org/mason.nvim", opts = {} },
+       "neovim/nvim-lspconfig",
+     },
+     opts = { ensure_installed = { "shuck" } },
+   },
+   ```
+
+2. **Install the plugins.** Save your configuration, restart Neovim, and run `:Lazy install`. Restart Neovim once installation finishes.
+3. **Check the server installation.** Run `:Mason` and look for `shuck` under installed packages. If it’s missing, run `:MasonInstall shuck`.
+4. **Check the connection.** Press `<leader>ti` to open the termode input buffer, then press Esc and run `:checkhealth vim.lsp`. Look for `shuck` under active clients. If it’s missing, run `:set filetype?` in the input buffer. The filetype should be `sh`, `bash`, or `zsh`. If you disabled automatic activation in mason-lspconfig, add `vim.lsp.enable("shuck")` after your plugin setup and restart Neovim.
+5. **Try completion.** In the input buffer, enter Insert mode and start typing a shell command. Press Ctrl-X followed by Ctrl-O to request suggestions from Shuck. Press Tab instead to use the shell’s own completion rules.

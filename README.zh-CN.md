@@ -2,36 +2,87 @@
 
 [English](README.md) · 简体中文
 
-<p align="center">
-  <img src="img/raccoon.png" alt="termode">
-</p>
+termode.nvim 让你在 Neovim 中用熟悉的 Vim 操作编辑命令，管理多个 shell 会话。
 
-## 为什么nvim原生terminal是臭狗屎(biased for sure!) <img src="img/paw-prints.png" width="28" alt="">
+## 主要功能
 
-- 在 Terminal 模式里，用 `ciw` 改一个词？用 `"ap` 从寄存器 a 粘贴？朋友，这玩意连在正确的位置insert都做不到好吧。
-- 你知道怎么退出terminal insert mode吗？我是说，不用搜索就知道吗？
-- 引号和括号补全？木有啊😂
-- color scheme？shell LSP support？真的木有啊😭
-- 配置、alias、function 都写在 `~/.bashrc` 里了，打开 `:terminal` 敲个 `ll`，「command not found」你气不气？
-- 管理切换shell真的很麻烦，bro
-- `:qa` 永远卡在 running terminal 上，`:qa` → failed → `:qa!`，just every f*king time!
+### 编辑多行命令
 
-你不需要那些fancy super plugin, 你只需要一个丝滑可编辑的cmd输入环境和方便的shell管理，这难道要求很高吗？
-这一次让我们一了百了的解决这个问题吧。
+<img src="img/1.gif" width="100%" alt="编辑多行命令">
 
-## termode.nvim有什么 <img src="img/keyboard.png" width="32" alt="">
+按 `<leader>ti` 打开输入区。输入命令后按 Esc，用 `ciw` 修改参数，或用 `"ap` 粘贴寄存器 a 的内容。在插入模式下按 Shift-Enter 换行，按 Enter 执行整条命令。
 
-> *Philosophy: ergonomic design, just work as you expect*
+---
 
-- 原生的cmd编辑体验，啥都能用(包括插件、color-scheme、lsp和auto-complete)，当然还有多行编辑(因为cmd输入就是一个buffer...)
-- bash / zsh 的tab补全接进去了，你还可以同时使用vim的补全，比如用 `<c-x><c-o>` 补全关键词, `<c-x><c-f>` 补全文件路径等等。
-- 默认使用登录模式启动shell，所以你开的shell，有你的全部配置和工具
-- 极简的shell管理和展示
-- 4种layout，足够融入到你的coding vibe里
+### 补全命令与搜索历史
+
+<img src="img/2.gif" width="100%" alt="补全命令与搜索历史">
+
+按 Tab 使用当前 shell 的补全规则。按 Alt-R 搜索命令历史，用法类似 shell 中的 Ctrl-R。配置好 shell 语言服务器后，按 Ctrl-X Ctrl-O 可根据语法补全命令。
+
+---
+
+### 管理多个 shell 会话
+
+<img src="img/3.gif" width="100%" alt="管理多个 shell 会话">
+
+按 `<leader>tn` 新建会话，用 `<leader>t<` 和 `<leader>t>` 左右切换。按 `<leader>tr` 改名，按 `<leader>t#` 改编号。也可以按编号直接跳转，例如用 `2<leader>ti` 进入 2 号会话。
+
+---
+
+### 快速返回访问过的目录
+
+<img src="img/4.gif" width="100%" alt="快速返回访问过的目录">
+
+按 `<leader>tj`，输入部分路径，按 Tab 模糊匹配历史目录，按 Enter 切换过去。重启 Neovim 后仍能找到之前的项目目录。
+
+---
+
+### 操作交互式程序
+
+<img src="img/5.gif" width="100%" alt="操作交互式程序">
+
+在输入区按 Alt-I 进入原生终端交互模式，直接用键盘翻阅 man 手册或操作 `htop`。按 `Ctrl-[` 退出交互模式。
+
+---
+
+### 在当前 Neovim 中打开文件
+
+<img src="img/6.gif" width="100%" alt="在当前 Neovim 中打开文件">
+
+在 shell 中执行 `\e README.md`。开头的反斜杠可以绕过 shell 中已有的 `e` 别名。也可以等 shell 回到空提示符，在输出区用可视模式选中文件路径并按 Enter。
+
+---
+
+### 双向同步工作目录
+
+<img src="img/7.gif" width="100%" alt="双向同步工作目录">
+
+在 shell 中执行 `cd`，当前 Neovim 标签页的工作目录会随之更新。切换标签页或执行 `:cd`、`:tcd` 时，termode 会复用目标目录下的 shell，找不到才新建。
+
+---
+
+### 切换布局
+
+<img src="img/8.gif" width="100%" alt="切换布局">
+
+按 `<leader>tl`，在纵向分屏、横向分屏、浮窗和独立终端标签页之间循环切换。
+
+---
+
+## 我为什么写了 termode
+
+我平时写代码，几乎一直在 Vim 和 shell 之间来回切换。改几行代码，跑一次测试，看完输出，再回去改。Neovim 内置的 `:terminal` 让我可以在同一个窗口里做这些事，但有几件事每天都要反复处理。
+
+写长命令时，我习惯用 `ciw` 换掉一个参数，用 `"ap` 粘贴刚从代码里复制的路径。可在 `:terminal` 里，命令行由 shell 处理。切回普通模式，我能浏览输出，却没法直接用这些操作编辑还没执行的命令。
+
+同时开着几个 shell 时，我还得记住哪个在跑服务，哪个用来跑测试，刚才用的那个又在哪个缓冲区。切换项目更麻烦。在 shell 里 `cd` 到另一个项目后，Neovim 的工作目录还停在原处。要在新项目里按相对路径打开文件，我得在 Neovim 里再切一次目录。反过来，从 Neovim 切换项目时，我又得去找对应的 shell。
+
+我希望能像编辑代码一样编辑命令，保留 shell 的补全和历史记录，也能在切回一个项目时，接着用上次留在那个目录里的 shell。这就是我写 termode 的初衷。
 
 ## 安装
 
-### lazy.nvim
+### 使用 lazy.nvim
 
 ```lua
 {
@@ -42,7 +93,9 @@
 }
 ```
 
-### Neovim 原生包
+完整选项见[配置](#配置)。
+
+### 使用 Neovim 内置包管理器
 
 运行 `:echo stdpath("data")` 查看数据目录，把插件放到或软链接到该目录下的 `site/pack/local/opt/termode`，然后在 `init.lua` 加入以下两行。[Neovim 包文档](https://neovim.io/doc/user/pack/)
 
@@ -53,77 +106,94 @@ require("termode").setup()
 
 ## 布局
 
-<p align="center">
-  <img src="img/vertical.png" alt="vertical">
-  <span> vertical布局 </span>
-</p>
+按 `<leader>tl` 或运行 `:TermodeLayout` 循环切换布局。也可以直接指定布局，例如 `:TermodeLayout float`。
 
-<p align="center">
-  <img src="img/horizontal.png" alt="horizontal">
-  <span> horizontal布局 </span>
-</p>
+| 纵向分屏 | 横向分屏 |
+|---|---|
+| ![纵向分屏](img/vertical.png) | ![横向分屏](img/horizontal.png) |
+| 浮窗 | 独立标签页 |
+| ![浮窗](img/float.png) | ![独立标签页](img/tab.png) |
 
-<p align="center">
-  <img src="img/float.png" alt="float">
-  <span> float布局 </span>
-</p>
+四种布局都支持输入多行命令。
 
-<p align="center">
-  <img src="img/tab.png" alt="tab">
-  <span> tab布局 </span>
-</p>
+## 快速上手
 
-## Usage <img src="img/keyboard.png" width="32" alt="">
+1. 按 `<leader>t?` 查看命令和快捷键，按 `q` 关闭帮助。
+2. 按 `<leader>ti` 打开面板，进入输入区的插入模式。
+3. 输入 `git status --short`，按 Enter 执行。结果显示在输入区上方。
+4. 按 Alt-R 搜索历史记录，选中 `git status --short`，按 Enter 将命令填回输入区继续编辑。
 
-运行 `:TermodeHelp` 查看命令和当前绑定。
-
-```text
-vertical layout
-+----------------------+--------------------------------------------+
-|                      | $ git status --short                       |  <- what you get from your cmd
-|         your         |  M README.md                               |
-|         code         |                                            |
-|                      | ~/src/termode              exec: Enter ... |
-|                      +--------------------------------------------+
-|                      | git diff -- README.md                      |  <- command input
-|                      | [1:src]  [2:server]                        |  <- shell sessions
-+----------------------+--------------------------------------------+
-```
-
-shell 标签显示当前目录名，主目录显示 `~`，根目录显示 `/`。手动改名优先。终端标签页名为 `termode`，自定义 tabline 可读取 `t:termode_title`。
+## 常用操作
 
 | 操作 | 默认按键 / 命令 |
 |---|---|
-| 打开帮助 | Normal 模式按 `<leader>t?`，或运行 `:TermodeHelp`。 |
-| 关闭帮助 | 在帮助弹窗中按 `q`。 |
-| 显示 / 隐藏终端（打开时聚焦输入区，停在 Normal 模式） | `<leader>tt` 或 `:Termode` |
-| 聚焦输入区并进入 Insert 模式 | `<leader>ti`；在输出区按 `i`、`a`、`A`、`o`、`O` 或 `s` |
-| 清空终端待执行命令，进入输入区编辑 | 输出区 Normal 模式按 `cc`、`C`、`S`、`r` 或 `R` |
-| 清空终端待执行命令，留在原处 | 输出区 Normal 模式按 `dd` 或 `D` |
-| 把寄存器内容粘贴到输入区 | 输出区 Normal 模式按 `p` 粘贴在输入区光标之后，光标落在粘贴内容的开头。按 `P` 粘贴在光标之前，光标落在粘贴内容的末尾。 |
-| 打开选中的文件 | shell 处于空提示符时，在输出区用 Visual 模式选中文件路径，按回车通过 `\e` 打开文件。相对路径以 shell 当前目录为准，输入区草稿保留。目录和无效路径会被忽略。 |
-| 指定会话 | 点击终端与输入区之间的 shell 标签；也可在 `<leader>tt`、`<leader>ti`、`<leader>tI` 前加编号，如 `2<leader>ti`。不存在时创建 |
-| 执行命令 | Enter、Ctrl-S 或 `:w` |
-| 草稿补全 | Insert 模式按 Tab，候选来自当前 Bash 或 zsh 会话的补全规则。菜单里用 Tab 或 ↑/↓ 选择，Enter 确认，Ctrl-E 取消。补 Git 分支需要 shell 已加载 Git 补全。 |
-| 在草稿中换行 | Insert 模式按 Shift-Enter |
-| 搜索命令历史 | 在输入区按 Alt-R，可搜索当前输入区提交的命令，以及 Bash 或 Zsh 的历史（包括启动时加载的旧记录）。查询为空时优先显示输入区记录，各来源内按从新到旧排列；输入关键词后搜索全部记录，菜单最多显示 16 条。默认选中紧邻光标的最佳匹配，上弹时按 ↑、下弹时按 ↓ 可选下一条。Enter 将选中命令填回草稿，Ctrl-E 恢复原草稿。 |
-| 向上 / 上一条历史 | ↑ 或 Ctrl-P；在首行再按，回到上一条命令 |
-| 向下 / 下一条历史 | ↓ 或 Ctrl-N；在末行再按，回到下一条命令 |
-| 以交互模式进入终端 | `<leader>tI`；输入区按 Alt-I，输出区按 `I` |
+| 显示或隐藏面板 | `<leader>tt` 或 `:Termode` |
+| 循环切换布局 | `<leader>tl` 或 `:TermodeLayout` |
+| 指定布局 | `:TermodeLayout vertical`、`:TermodeLayout horizontal`、`:TermodeLayout float` 或 `:TermodeLayout tab`。按 Tab 补全布局名。 |
+| 聚焦输入区并进入插入模式 | `<leader>ti`，也可以在输出区按 `i`、`a`、`A`、`o`、`O` 或 `s` |
+| 以交互模式进入终端 | `<leader>tI`。输入区按 Alt-I，输出区按 `I` |
 | 退出交互模式 | Ctrl-[ |
-| 中断前台命令 | 输入区或输出区的 Normal 模式按 Ctrl-C |
-| 新建 / 结束当前会话 | `<leader>tn` / `<leader>tx` 或 `:TermodeNew` / `:TermodeClose`。关闭后优先回到本标签页最近使用的其他会话。最后一个会话退出时关闭面板。 |
-| 在指定目录新建 shell | `:TermodeNew ~/src/api`，目录支持 Tab 补全。省略参数时使用 Neovim 当前工作目录。 |
-| 在当前文件所在目录新建 shell | Normal 模式按 `<leader>tf`，或运行 `:TermodeNew %:p:h`。从面板调用时取本标签页最近的编辑窗口；文件未命名时会提示并取消创建。 |
-| 自动同步工作目录 | 切换 shell 或改变其目录时，当前标签页的工作目录随之更新。切换标签页或执行 `:cd`、`:tcd` 时，面板优先复用目标目录的 shell，没有匹配才新建。隐藏面板时，匹配推迟到下次打开。 |
-| 设置全局工作目录 | 用 Neovim 内置命令 `` :cd `=getcwd(-1, 0)` `` 将全局目录设为当前标签页的目录。 |
-| 跳到访问过的目录 | `<leader>tj` 预填 `:TermodeCd `。输入路径片段，按 Tab 模糊补全或 Ctrl-D 查看候选，回车切换当前标签页的 cwd。目录历史跨会话保存，新开的 Neovim 也能补全以前访问过的目录。 |
-| 清空目录历史 | `:TermodeClearCwdHistory` 清空所有会话共享的目录列表。 |
-| 上一个 / 下一个会话 | `<leader>t<` / `<leader>t>` 或 `:TermodePrev` / `:TermodeNext`. 到边界时停在当前会话。 |
-| 改名 / 改编号 | `<leader>tr` / `<leader>t#`，或 `:TermodeRename [名称]` / `:TermodeRenumber [编号]` |
-| 切换布局 | `<leader>tl` 或 `:TermodeLayout` 循环切换；加 `vertical`、`horizontal`、`float` 或 `tab` 可直接指定。纵向和横向分屏在各编辑标签页共用开关。tab 布局复用同一个终端标签页，在其中再次切换会返回刚才的编辑标签页。离开浮窗所在标签页时，浮窗自动收起。 |
+| 中断前台命令 | 输入区或输出区的普通模式下按 Ctrl-C |
+| 打开帮助 | 普通模式按 `<leader>t?`，或运行 `:TermodeHelp`。 |
+| 关闭帮助 | 在帮助弹窗中按 `q`。 |
 
-切换会话或布局后，焦点落在输入区，停在 Normal 模式。
+在 `tab` 布局的终端标签页中按 `<leader>tt`，返回之前的编辑标签页。
+
+### 编辑与历史记录
+
+| 操作 | 默认按键 / 命令 |
+|---|---|
+| 执行整条命令 | 普通、插入或可视模式按 Enter 或 Ctrl-S，也可用 `:w`。即使只选中一部分，也会执行整个输入区。 |
+| 在草稿中换行 | 插入模式按 Shift-Enter |
+| 命令补全 | 插入模式按 Tab，候选来自当前 Bash 或 Zsh 会话的补全规则。菜单里用 Tab 或 ↑/↓ 选择，Enter 确认，Ctrl-E 取消。补 Git 分支需要 shell 已加载 Git 补全。 |
+| 搜索命令历史 | 按 Alt-R 后输入关键词。Enter 将选中的命令填回输入区，Ctrl-E 恢复原草稿。 |
+| 浏览历史候选 | 再按 Alt-R 或 Tab 选择下一项。用 ↑ / ↓ 或 Ctrl-P / Ctrl-N 上下移动。 |
+| 确认历史或补全候选 | Enter、Ctrl-S 或 Ctrl-Y 将选中项填入输入区。再按 Enter 执行。 |
+| 向上 / 上一条历史 | ↑ 或 Ctrl-P。在首行再按，回到上一条命令 |
+| 向下 / 下一条历史 | ↓ 或 Ctrl-N。在末行再按，回到下一条命令 |
+
+Alt-R 会搜索当前输入区提交的命令，以及 Bash 或 Zsh 的历史记录，包括启动时加载的旧记录。搜索框为空时优先显示输入区记录，菜单最多显示 16 条。
+
+### 输出区与文件
+
+| 操作 | 默认按键 / 命令 |
+|---|---|
+| 清空终端待执行命令，进入输入区编辑 | 在输出区的普通模式下按 `cc`、`C`、`S`、`r` 或 `R` |
+| 清空终端待执行命令，留在原处 | 在输出区的普通模式下按 `dd` 或 `D` |
+| 把寄存器内容粘贴到输入区 | 在输出区的普通模式下按 `p` 粘贴在输入区光标之后，光标落在粘贴内容的开头。按 `P` 粘贴在光标之前，光标落在粘贴内容的末尾。可指定寄存器和次数，如 `"a2p`。 |
+| 从输出区打开文件 | 等 shell 回到空提示符，在输出区用可视模式选中路径，按 Enter。 |
+| 从 shell 打开文件 | 在 termode 的 shell 中执行 `\e README.md`，在当前 Neovim 中打开文件。命令名可通过 `open_command` 修改。 |
+
+相对路径以 shell 当前目录为准。打开文件会保留输入区草稿，选中目录或无效路径时不会打开文件。
+
+### 会话管理
+
+shell 标签显示当前目录名，主目录显示 `~`，根目录显示 `/`。手动改名优先。
+
+| 操作 | 默认按键 / 命令 |
+|---|---|
+| 新建 / 结束当前会话 | `<leader>tn` / `<leader>tx` 或 `:TermodeNew` / `:TermodeClose`。关闭后优先回到本标签页最近使用的其他会话。最后一个会话退出时关闭面板。 |
+| 指定会话 | 点击终端与输入区之间的 shell 标签，也可在 `<leader>tt`、`<leader>ti`、`<leader>tI` 前加编号，如 `2<leader>ti`。对应会话不存在时会自动创建。 |
+| 显示或隐藏指定会话 | `:2Termode` 或 `2<leader>tt` 显示 2 号会话。若面板已显示该会话，则隐藏面板。 |
+| 按名称跳转 | `<leader>ts` 预填 `:TermodeSwitch `，按 Tab 补全，含空格的名称会自动加双引号。重名时按会话编号升序排列，`:TermodeSwitch build 2` 跳到第二个 `build`。省略序号或填 0 选第一个，超出数量选最后一个。`:TermodeSwitch "build 2" 3` 跳到第三个名为 `build 2` 的会话。精确匹配，选中当前会话时面板保持打开，找不到时不创建会话。 |
+| 上一个 / 下一个会话 | `<leader>t<` / `<leader>t>` 或 `:TermodePrev` / `:TermodeNext`。到边界时停在当前会话。 |
+| 改名 / 改编号 | `<leader>tr` / `<leader>t#`，或 `:TermodeRename [名称]` / `:TermodeRenumber [编号]` |
+| 在指定目录新建 shell | `:TermodeNew ~/src/api`，目录支持 Tab 补全。省略参数时使用 Neovim 当前工作目录。 |
+| 在当前文件所在目录新建 shell | 普通模式按 `<leader>tf`，或运行 `:TermodeNew %:p:h`。从面板调用时取本标签页最近的编辑窗口。文件未命名时会提示并取消创建。 |
+
+省略名称或编号时会弹出输入框。新编号须为未占用的正整数。
+
+### 工作目录
+
+切换 shell 或改变其目录时，当前标签页的工作目录随之更新。切换标签页或执行 `:cd`、`:tcd` 时，面板优先复用目标目录的 shell，没有匹配才新建。隐藏面板时，匹配推迟到下次打开。
+
+设置 `sync_cwd = false` 可让 Neovim 和 shell 各自维护工作目录。每个标签页会记住上次使用的 shell。新建 shell 时，未指定路径则使用当前工作目录。shell 目录追踪、目录历史和相对路径解析仍然有效。
+
+| 操作 | 默认按键 / 命令 |
+|---|---|
+| 跳到访问过的目录 | `<leader>tj` 预填 `:TermodeCd `。输入路径片段，按 Tab 模糊补全或 Ctrl-D 查看候选，回车切换当前标签页的工作目录。重启 Neovim 后仍可使用目录历史。 |
+| 清空目录历史 | `:TermodeClearCwdHistory` 清空所有会话共享的目录列表。 |
+| 设置全局工作目录 | 用 Neovim 内置命令 `` :cd `=getcwd(-1, 0)` `` 将全局目录设为当前标签页的目录。 |
 
 ## 配置
 
@@ -132,8 +202,8 @@ shell 标签显示当前目录名，主目录显示 `~`，根目录显示 `/`。
 ```lua
 opts = {
   shell = nil,
-  open_command = "e", -- 在 termode 的 shell 里用 `e 文件名` 在当前 Neovim 打开文件；可自己设定命令名
-  shell_args = { "-l" },  -- 默认打开login shell(默认读rc和profile文件)，如果你不想要，置成{}即可
+  open_command = "e", -- 在 Neovim 中打开文件的 shell 命令名。
+  shell_args = { "-l" }, -- 默认启动登录 shell。设为 {} 可省略 -l。
 
   layouts = { "vertical", "horizontal", "float", "tab" }, -- 首项为初始布局。各标签页打开终端时共用最近选中的布局，<leader>tl 按列表顺序循环。
   -- 浮窗宽、高分别占编辑区的比例，取值均为 (0, 1]。
@@ -141,20 +211,22 @@ opts = {
   float_height = 0.8,
   shell_highlight = "#FFAF00", -- 选中 shell 的标签背景色。可设为 #RRGGBB 颜色值，或设为 false 关闭高亮。
   show_hints = true, -- 在输入区底栏右侧显示帮助快捷键
-  -- :qa 时允许结束 termode 的 shell；未保存的普通文件仍会触发提示。
+  sync_cwd = true, -- 同步 shell 与当前标签页的工作目录。
+  -- 允许 :qa 结束 termode 的 shell。Neovim 仍会检查未保存的文件。
   force_close_terminal = true,
 
   toggle_key = "<leader>tt",
+  switch_key = "<leader>ts",
   focus_key = "<leader>ti",
   interact_key = "<leader>tI",
   rename_key = "<leader>tr",
   renumber_key = "<leader>t#",
   layout_key = "<leader>tl",
-  help_key = "<leader>t?", -- 全局 Normal 模式
+  help_key = "<leader>t?", -- 全局普通模式
 
   submit_key = { "<CR>", "<C-s>" },
-  output_open_file_key = "<CR>", -- 在输出区的 Visual 模式打开选中的文件，可设为 false 关闭。
-  complete_key = "<Tab>", -- 设为 false 可使用自己的 Insert 模式 Tab 映射。
+  output_open_file_key = "<CR>", -- 在输出区的可视模式打开选中的文件，可设为 false 关闭。
+  complete_key = "<Tab>", -- 设为 false 可使用自己的插入模式 Tab 映射。
   newline_key = "<S-CR>", -- 终端无法区分 Enter 和 Shift-Enter 时可改为 "<C-j>"
   history_search_key = "<M-r>",
   history_prev_keys = { "<C-p>", "<Up>" },
@@ -175,21 +247,35 @@ opts = {
 }
 ```
 
-## Shell LSP
+## Config Shell LSP
 
-输入区沿用当前 shell 的 filetype。Shuck 支持 sh、Bash 和 zsh。用 Mason 安装，由 mason-lspconfig 自动启用 nvim-lspconfig 提供的配置。[mason-lspconfig.nvim](https://github.com/mason-org/mason-lspconfig.nvim) · [Shuck 配置](https://github.com/neovim/nvim-lspconfig/blob/master/lsp/shuck.lua)
+使用 shell 补全无需额外安装插件。按 Tab 就能获取当前 Bash 或 Zsh 会话提供的候选项。如果还希望根据输入区的代码获取补全建议，并在输入时看到错误提示，可以通过 Neovim 内置的语言服务器协议（LSP）客户端连接语言服务器。
 
-把这项加入 lazy.nvim 的插件列表：
+### 各个工具的作用
 
-```lua
-{
-  "mason-org/mason-lspconfig.nvim",
-  dependencies = {
-    { "mason-org/mason.nvim", opts = {} },
-    "neovim/nvim-lspconfig",
-  },
-  opts = { ensure_installed = { "shuck" } },
-}
-```
+- [Shuck](https://github.com/ewhauser/shuck) 是语言服务器，负责分析 sh、Bash 和 Zsh 代码，向 Neovim 提供补全建议和诊断信息。
+- [Mason](https://github.com/mason-org/mason.nvim) 负责安装 Shuck 的可执行文件，让 Neovim 能找到它。
+- [nvim-lspconfig](https://github.com/neovim/nvim-lspconfig/blob/master/lsp/shuck.lua) 提供 Shuck 的启动配置，告诉 Neovim 如何启动它，以及在哪些文件类型中使用它。
+- [mason-lspconfig](https://github.com/mason-org/mason-lspconfig.nvim) 连接 Mason 和 Neovim 的 LSP 客户端。它让 Mason 安装你列出的语言服务器，默认会自动启用已安装的服务器。
 
-首次安装进度可在 `:Mason` 查看。安装完成后，在 termode 输入区运行 `:checkhealth vim.lsp` 检查 Shuck 是否已连接，按 Ctrl-X Ctrl-O 触发 LSP 补全。Tab 使用 shell 补全。
+### 使用 lazy.nvim 配置 Shuck
+
+以下示例使用 Neovim 0.11.3 或更高版本及 [lazy.nvim](https://lazy.folke.io/)。如果你已经在用 mason-lspconfig，把 `"shuck"` 加入现有的 `ensure_installed` 列表，然后从第 2 步继续。
+
+1. **添加插件。** 将以下配置放进 lazy.nvim 的插件列表，与 termode 的配置并列。不要放进 termode 的 `opts` 表中。
+
+   ```lua
+   {
+     "mason-org/mason-lspconfig.nvim",
+     dependencies = {
+       { "mason-org/mason.nvim", opts = {} },
+       "neovim/nvim-lspconfig",
+     },
+     opts = { ensure_installed = { "shuck" } },
+   },
+   ```
+
+2. **安装插件。** 保存配置，重启 Neovim，运行 `:Lazy install`。安装完成后再重启一次 Neovim。
+3. **确认服务器已安装。** 运行 `:Mason`，在已安装列表中查找 `shuck`。如果没找到，运行 `:MasonInstall shuck`。
+4. **检查连接。** 按 `<leader>ti` 打开 termode 输入区，按 Esc 后运行 `:checkhealth vim.lsp`。在活跃客户端列表中查找 `shuck`。如果没找到，回到输入区运行 `:set filetype?`，确认文件类型为 `sh`、`bash` 或 `zsh`。如果你关闭了 mason-lspconfig 的自动启用功能，请在插件配置之后加上 `vim.lsp.enable("shuck")`，然后重启 Neovim。
+5. **试用补全。** 在输入区进入插入模式，输入一段 shell 命令。先按 Ctrl-X，再按 Ctrl-O，获取 Shuck 的补全建议。按 Tab 仍然使用 shell 自带的补全规则。

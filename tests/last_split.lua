@@ -29,11 +29,33 @@ for _, layout in ipairs({ "vertical", "horizontal" }) do
   term.toggle()
 end
 
-vim.cmd.tabnew()
-local code = api.nvim_get_current_win()
-term.toggle()
-api.nvim_set_current_win(code)
-vim.cmd.close()
-term.toggle()
-assert(#api.nvim_list_tabpages() == 1 and api.nvim_get_current_tabpage() == tab)
+for _, layout in ipairs({ "vertical", "horizontal" }) do
+  local editor = api.nvim_get_current_win()
+  vim.cmd("TermodeLayout " .. layout)
+  if layout == "horizontal" then term.toggle() end
+  vim.cmd.tabnew()
+  local source = api.nvim_get_current_tabpage()
+  local code = api.nvim_get_current_win()
+  if layout == "vertical" then term.toggle() end
+  api.nvim_set_current_win(code)
+  vim.cmd.split()
+  vim.cmd.close()
+  vim.wait(30, function() return not api.nvim_tabpage_is_valid(source) end)
+  assert(api.nvim_get_current_tabpage() == source and api.nvim_win_is_valid(code))
+
+  vim.cmd.close()
+  assert(vim.wait(500, function() return not api.nvim_tabpage_is_valid(source) end), layout)
+  assert(api.nvim_get_current_tabpage() == tab and api.nvim_get_current_win() == editor)
+  local wins = api.nvim_tabpage_list_wins(tab)
+  assert(#wins == 3)
+  local row, col = unpack(api.nvim_win_get_position(editor))
+  for _, win in ipairs(wins) do
+    if win ~= editor then
+      local r, c = unpack(api.nvim_win_get_position(win))
+      assert(layout == "vertical" and c > col or layout == "horizontal" and r > row)
+    end
+  end
+  term.toggle()
+  assert(#api.nvim_list_wins() == 1)
+end
 print("last split passed")
