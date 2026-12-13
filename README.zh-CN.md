@@ -2,7 +2,12 @@
 
 [English](README.md) · 简体中文
 
-termode.nvim 让你在 Neovim 中用熟悉的 Vim 操作编辑命令，管理多个 shell 会话。
+termode.nvim 让你在 Neovim 里编写和运行 shell 命令。
+
+- **用 Vim 操作编辑命令。** 用 `ciw` 修改参数，从寄存器粘贴内容，或写好多行命令后按回车一起执行。
+- **边写边补全、查错。** [配置 shell 语言服务器](#config-shell-lsp)后，就能在输入命令时使用 LSP 补全并查看错误提示。
+- **管理多个 shell 会话。** 一个会话跑服务，另一个跑测试，按名称或编号切换。
+- **自动同步工作目录。** 在 shell 里执行 `cd`，当前 Neovim 标签页会跟着切换目录。在 Neovim 里切换目录，termode 会在目标目录复用或新建会话。
 
 ## 主要功能
 

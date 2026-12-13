@@ -2,7 +2,12 @@
 
 English · [简体中文](README.zh-CN.md)
 
-termode.nvim lets you edit shell commands with familiar Vim motions and manage multiple shell sessions in Neovim.
+termode.nvim lets you write and run shell commands in Neovim.
+
+- **Edit commands with Vim motions.** Change an argument with `ciw`, paste from a register, or edit several lines before pressing Enter.
+- **Get suggestions and catch mistakes.** [Configure a shell language server](#config-shell-lsp) for LSP completion and diagnostics as you type.
+- **Manage multiple shell sessions.** Keep a server running in one shell and run tests in another. Switch by name or number.
+- **Keep working directories in sync.** Run `cd` in the shell and the current Neovim tab follows. Change directories in Neovim and termode finds or starts a shell there.
 
 ## Main features
 
