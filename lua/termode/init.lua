@@ -25,7 +25,7 @@ local splits_open = false
 local commands = {
   { "layout_key", "TermodeLayout" }, { "rename_key", "TermodeRename" },
   { "renumber_key", "TermodeRenumber" }, { "help_key", "TermodeHelp" },
-  { "new_key", "TermodeNew" }, { "new_file_dir_key", "TermodeNew %:p:h" }, { "close_key", "TermodeClose" },
+  { "new_key", "TermodeNew" }, { "new_file_dir_key", "TermodeNew %:p:h" }, { "close_key", "TermodeClose", " [id|name ...]" },
   { "prev_key", "TermodePrev" }, { "next_key", "TermodeNext" },
   { "vertical_key", "TermodeLayout vertical" }, { "horizontal_key", "TermodeLayout horizontal" },
   { "float_key", "TermodeLayout float" }, { "tab_key", "TermodeLayout tab" },
@@ -363,9 +363,11 @@ local function attach_open_command(s, name)
       local p = find_page(api.nvim_get_current_tabpage())
       if not p or not p.wins or sessions[p.id] ~= s then return end
       vim.cmd.stopinsert()
-      local buf = vim.fn.bufadd(path)
+      local file, line = session.file_location(path)
+      local buf = vim.fn.bufadd(file)
       vim.bo[buf].buflisted = true
       vim.cmd.sbuffer({ args = { tostring(buf) }, mods = { tab = vim.fn.tabpagenr() } })
+      if line then api.nvim_win_set_cursor(0, { math.min(line, api.nvim_buf_line_count(buf)), 0 }) end
     end)
   end })
 end
@@ -451,7 +453,15 @@ local function select_session(p, cwd)
   return get((list[#list] or 0) + 1, cwd)
 end
 
-local writing_directory = false
+local directory_sync_paused = false
+local function without_directory_sync(fn)
+  local previous = directory_sync_paused
+  directory_sync_paused = true
+  local ok, err = pcall(fn)
+  directory_sync_paused = previous
+  if not ok then error(err, 0) end
+end
+
 local function set_tab_directory(win, path)
   if not win or not api.nvim_win_is_valid(win) then return end
   local tab = api.nvim_win_get_tabpage(win)
@@ -467,14 +477,11 @@ local function set_tab_directory(win, path)
 end
 
 local function follow_shell(p, s)
-  if not config.sync_cwd or writing_directory or vim.fn.isdirectory(s.cwd) == 0 then return end
-  writing_directory = true
-  local ok, err = pcall(function()
+  if not config.sync_cwd or directory_sync_paused or vim.fn.isdirectory(s.cwd) == 0 then return end
+  without_directory_sync(function()
     set_tab_directory(p.wins.output, s.cwd)
     if p.view then set_tab_directory(p.code, s.cwd) end
   end)
-  writing_directory = false
-  if not ok then error(err) end
 end
 
 local function shell_directory_changed(s)
@@ -497,16 +504,19 @@ end
 local close_session
 local function show_session(p, s)
   p.id = s.id
-  for pane, win in pairs(p.wins) do
-    api.nvim_win_set_buf(win, s[pane])
-    local options = vim.wo[win][0]
-    options.number, options.relativenumber = false, false
-  end
-  if not s.job then
-    api.nvim_win_call(p.wins.output, function() session.start(s, shell_directory_changed, close_session) end)
-    bind_keys(s)
-  end
-  resize_input(p)
+  -- Changing a buffer in another tab can fire DirChanged before both panes are ready.
+  without_directory_sync(function()
+    for pane, win in pairs(p.wins) do
+      api.nvim_win_set_buf(win, s[pane])
+      local options = vim.wo[win][0]
+      options.number, options.relativenumber = false, false
+    end
+    if not s.job then
+      api.nvim_win_call(p.wins.output, function() session.start(s, shell_directory_changed, close_session) end)
+      bind_keys(s)
+    end
+    resize_input(p)
+  end)
 end
 
 close_session = function(s)
@@ -541,8 +551,6 @@ end
 
 local function display(id, target, cwd)
   local p = page()
-  local current = p.id or last_id
-  if id and id ~= current and sessions[current] then target = nil end
   local dir = cwd or tab_directory()
   local s = id and get(id, dir) or select_session(p, dir)
   if p.wins and p.layout ~= selected_layout then hide(p) end
@@ -569,7 +577,7 @@ local function display(id, target, cwd)
 end
 
 local function follow_tab(ev)
-  if writing_directory or (ev.event == "DirChanged" and vim.v.event.changed_window) then return end
+  if directory_sync_paused or (ev.event == "DirChanged" and vim.v.event.changed_window) then return end
   local tab = api.nvim_get_current_tabpage()
   local p = find_page(tab)
   if not p or not p.wins or (p.view and p.view ~= tab) then return end
@@ -618,8 +626,15 @@ function M.focus(id)
   display(id, "input")
 end
 
+-- Interact and New stay in Normal mode when switching away from a live shell.
+local function display_or_switch(id, target, cwd)
+  local current = page().id or last_id
+  if id and id ~= current and sessions[current] then target = nil end
+  display(id, target, cwd)
+end
+
 function M.interact(id)
-  display(id, "output")
+  display_or_switch(id, "output")
 end
 
 function M.toggle(id)
@@ -800,7 +815,8 @@ api.nvim_create_user_command("TermodeHelp", function()
   add(":TermodeSwitch {name} [n]", "switch_key")
   add("Focus input [count]", "focus_key")
   add("Interact [count]", "interact_key")
-  for _, entry in ipairs(commands) do add(":" .. entry[2], entry[1]) end
+  for _, entry in ipairs(commands) do add(":" .. entry[2] .. (entry[3] or ""), entry[1]) end
+  lines[#lines + 1] = ":TermodeCloseAll"
   lines[#lines + 1] = ""
   for _, entry in ipairs({
     { "Input: execute (:w)", "submit_key" }, { "Input: newline (Insert)", "newline_key" },
@@ -813,6 +829,8 @@ api.nvim_create_user_command("TermodeHelp", function()
     { "Output: interact", "output_interact_key" }, { "Terminal: leave interaction", "leave_interact_key" },
     { "Interrupt (Normal)", "interrupt_key" },
   }) do add(entry[1], entry[2]) end
+  lines[#lines + 1] = "Input (Normal): page output up / down       <C-b> / <C-f>"
+  lines[#lines + 1] = "Input (Normal): half page up / down         <C-u> / <C-d>"
   lines[#lines + 1] = "Output: put after / before draft cursor    p / P"
   lines[#lines + 1] = "Click a session to switch.  q closes help."
   local buf = api.nvim_create_buf(false, true)
@@ -834,6 +852,31 @@ api.nvim_create_user_command("TermodeHelp", function()
   end, { buffer = buf })
 end, {})
 
+local function ids_by_name()
+  local names = {}
+  for _, id in ipairs(ids()) do
+    local name = session_label(sessions[id])
+    names[name] = names[name] or {}
+    table.insert(names[name], id)
+  end
+  return names
+end
+
+local function complete_sessions(lead, include_ids)
+  local choices = {}
+  if include_ids then
+    for _, id in ipairs(ids()) do table.insert(choices, tostring(id)) end
+  end
+  for _, name in ipairs(vim.fn.sort(vim.tbl_keys(ids_by_name()))) do
+    if name:find('[%s"]') or (include_ids and name:match("^%d+$")) then
+      if include_ids then name = vim.fn.escape(name, [[\"]]) end
+      name = '"' .. name .. '"'
+    end
+    table.insert(choices, name)
+  end
+  return lead == "" and choices or vim.fn.matchfuzzy(choices, lead)
+end
+
 api.nvim_create_user_command("Termode", function(cmd) M.toggle(cmd.count > 0 and cmd.count or nil) end, { count = 0 })
 api.nvim_create_user_command("TermodeSwitch", function(cmd)
   local args = vim.trim(cmd.args)
@@ -841,22 +884,10 @@ api.nvim_create_user_command("TermodeSwitch", function(cmd)
   name = name or args
   name = name:match('^"(.*)"$') or name
 
-  local matches = {}
-  for _, id in ipairs(ids()) do
-    if session_label(sessions[id]) == name then matches[#matches + 1] = id end
-  end
-  if #matches == 0 then error("Termode: session not found: " .. name) end
+  local matches = ids_by_name()[name]
+  if not matches then error("Termode: session not found: " .. name) end
   display(matches[math.max(1, math.min(tonumber(index) or 1, #matches))])
-end, { nargs = 1, complete = function(lead)
-  local names = {}
-  for _, session in pairs(sessions) do
-    local name = session_label(session)
-    if name:find('[%s"]') then name = '"' .. name .. '"' end
-    names[name] = true
-  end
-  local labels = vim.fn.sort(vim.tbl_keys(names))
-  return lead == "" and labels or vim.fn.matchfuzzy(labels, lead)
-end })
+end, { nargs = 1, complete = function(lead) return complete_sessions(lead, false) end })
 api.nvim_create_user_command("TermodeLayout", function(cmd)
   local value = cmd.args
   if value == "" then
@@ -905,7 +936,7 @@ api.nvim_create_user_command("TermodeNew", function(cmd)
     if vim.fn.isdirectory(cwd) == 0 then error("Termode: directory not found: " .. cwd) end
   end
   local list = ids()
-  display((list[#list] or 0) + 1, "input", cwd)
+  display_or_switch((list[#list] or 0) + 1, "input", cwd)
 end, {
   nargs = "?",
   -- Built-in "dir" completion expands % before we can resolve the source window.
@@ -922,9 +953,53 @@ for command, step in pairs({ TermodeNext = 1, TermodePrev = -1 }) do
     if current >= 0 and neighbor then display(neighbor) end
   end, {})
 end
-api.nvim_create_user_command("TermodeClose", function()
-  close_session(sessions[page().id or last_id])
+
+-- Neovim splits fargs even inside quotes. Keep quoted names and escaped quotes together.
+local function close_arguments(args)
+  return vim.fn.matchstrlist({ args }, [[\v"([^"\\]|\\.)*("|$)\S*|\S+]])
+end
+
+local function complete_close(lead, line, pos)
+  local choices = complete_sessions(lead, true)
+  -- Tab replaces only the last word, even inside a quoted name.
+  local args = close_arguments(line:sub(1, pos))
+  local last = args[#args]
+  if last and last.byteidx + #last.text == pos and #last.text > #lead then
+    local prefix = last.text:sub(1, #last.text - #lead)
+    choices = vim.tbl_filter(function(choice) return vim.startswith(choice, prefix) end, choices)
+    return vim.tbl_map(function(choice) return choice:sub(#prefix + 1) end, choices)
+  end
+  return choices
+end
+
+api.nvim_create_user_command("TermodeClose", function(cmd)
+  local current = page().id or last_id
+  if cmd.args == "" then return close_session(sessions[current]) end
+
+  -- Resolve every name before closing anything so repeated names select the same session.
+  local names, targets = ids_by_name(), {}
+  for _, match in ipairs(close_arguments(cmd.args)) do
+    local arg = match.text
+    if arg:match("^%d+$") then
+      targets[tonumber(arg)] = true
+    else
+      local quoted = arg:match('^"(.*)"$')
+      local name = quoted and quoted:gsub('\\([\\"])', '%1') or arg
+      if names[name] then targets[names[name][1]] = true end
+    end
+  end
+  -- Avoid switching to another target when the current session closes.
+  for id in pairs(targets) do
+    if id ~= current then close_session(sessions[id]) end
+  end
+  if targets[current] then close_session(sessions[current]) end
+end, { nargs = "*", complete = complete_close })
+
+api.nvim_create_user_command("TermodeCloseAll", function()
+  hide_all()
+  for _, s in ipairs(vim.tbl_values(sessions)) do close_session(s) end
 end, {})
+
 local function edit_session(command, field, nargs, apply)
   api.nvim_create_user_command(command, function(cmd)
     local s = sessions[page().id or last_id]

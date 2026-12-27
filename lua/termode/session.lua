@@ -3,6 +3,15 @@ local map = require("termode.map")
 local M = {}
 local bash_init = ' [[ -z ${TERMODE_BASH_INIT-} ]] || builtin source "$TERMODE_BASH_INIT"'
 
+function M.file_location(path)
+  local file, suffix = path:match("^(.*[^/]):([^/:]*)$")
+  -- An existing filename containing a colon takes precedence over a line suffix.
+  if not file or vim.uv.fs_stat(path) then return path end
+  local line = tonumber(suffix:match("^%d+$"))
+  if line and line > 0 then return file, line end
+  return file
+end
+
 local function shell_history(s)
   if not s.env then return {} end
   local file = io.open(s.env.TERMODE_BRIDGE_DIR .. "/history", "rb")
@@ -78,7 +87,8 @@ function M.new(id, config, group)
 
     local function open_file(absolute)
       if absolute:find("%c") then return end
-      local stat = vim.uv.fs_stat(absolute)
+      local file = M.file_location(absolute)
+      local stat = vim.uv.fs_stat(file)
       if not stat or stat.type ~= "file" then return end
       local argument = "'" .. absolute:gsub("'", [['\'']]) .. "'"
       vim.cmd.normal({ args = { vim.keycode("<Esc>") }, bang = true })
@@ -129,6 +139,17 @@ function M.new(id, config, group)
     local row = vim.fn.prevnonblank(vim.fn.line("$"))
     if row > 0 then api.nvim_win_set_cursor(0, { row, 0 }) end
   end })
+  for _, key in ipairs({ "<C-f>", "<C-b>", "<C-u>", "<C-d>" }) do
+    map("n", key, function()
+      local win = vim.fn.bufwinid(s.output)
+      if win == -1 then return end
+      -- An explicit count of 1 would change the half-page scroll distance.
+      local count = vim.v.count > 0 and vim.v.count or ""
+      api.nvim_win_call(win, function()
+        vim.cmd.normal({ args = { count .. vim.keycode(key) }, bang = true })
+      end)
+    end, s.input)
+  end
   map({ "n", "x" }, config.submit_key, submit, s.input)
   map("i", config.submit_key, function()
     if history_menu then return history_menu.accept() end

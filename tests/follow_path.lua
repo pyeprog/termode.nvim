@@ -6,7 +6,7 @@ home = assert(vim.uv.fs_realpath(home))
 local directory = "test directory"
 local file = directory .. "/some ' % # | 文件.txt"
 vim.fn.mkdir(home .. "/" .. directory)
-vim.fn.writefile({ "opened" }, home .. "/" .. file)
+vim.fn.writefile({ "opened", "middle", "last" }, home .. "/" .. file)
 
 local job = vim.fn.jobstart({ vim.v.progpath, "--clean", "--embed", "-i", "NONE" }, {
   rpc = true, cwd = home,
@@ -33,7 +33,7 @@ local ok, err = xpcall(function()
   local separator = "path missing"
   request("nvim_buf_set_lines", input, 0, -1, false, {
     "alias e=false",
-    "printf '  %s  \\n' " .. table.concat(vim.tbl_map(vim.fn.shellescape, { directory, file, separator }), " "),
+    "printf '  %s  \\n' " .. table.concat(vim.tbl_map(vim.fn.shellescape, { directory, file, file .. ":2", separator }), " "),
   })
   run([[vim.cmd.write()]])
   assert(vim.wait(5000, function()
@@ -75,6 +75,12 @@ local ok, err = xpcall(function()
   select(file, "v$")
   expect(function() return request("nvim_buf_get_name", 0) == home .. "/" .. file end, "open selected file")
   assert(#request("nvim_list_tabpages") == tabs + 1)
+  check_preserved()
+  run([[vim.cmd.tabclose()]])
+  expect(prompt_ready, "shell prompt after opening file")
+  select(file .. ":2", "V")
+  expect(function() return request("nvim_buf_get_name", 0) == home .. "/" .. file end, "open selected location")
+  assert(request("nvim_win_get_cursor", 0)[1] == 2)
   check_preserved()
 end, debug.traceback)
 

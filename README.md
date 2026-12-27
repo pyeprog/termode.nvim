@@ -150,6 +150,7 @@ In the `tab` layout, press `<leader>tt` in the terminal tab to return to the pre
 |---|---|
 | Run the entire command | Enter or Ctrl-S in Normal, Insert, or Visual mode, or `:w`. In Visual mode, termode runs the entire buffer even if you select only part of it. |
 | Insert a newline | Shift-Enter in Insert mode |
+| Scroll output from the input buffer | In Normal mode, use Ctrl-B / Ctrl-F to page up / down or Ctrl-U / Ctrl-D for half pages. Focus stays in the input buffer. Counts work too, e.g. `3<C-b>` scrolls up three pages. |
 | Complete a command | Press Tab in Insert mode to use the current Bash or Zsh session’s completion rules. In the menu, use Tab or ↑/↓ to select, Enter to accept, and Ctrl-E to cancel. To complete branch names, enable Git completion in your shell. |
 | Search history | Alt-R, then type to filter. Enter loads a command for editing. Ctrl-E restores the draft. |
 | Navigate history matches | Press Alt-R again or Tab for the next match. Use ↑ / ↓ or Ctrl-P / Ctrl-N to move through the list. |
@@ -169,7 +170,9 @@ Alt-R searches both the commands you’ve run from the input buffer and your Bas
 | Open a file from the output | At an empty shell prompt, select a path in Visual mode and press Enter. |
 | Open a file from the shell | Run `\e README.md` in a termode shell to open the file in the current Neovim instance. Set `open_command` to rename `e`. |
 
-Relative paths start in the shell’s working directory. Opening a file preserves the draft. Directories and invalid paths are ignored.
+Run `\e README.md:42` or select `README.md:42` in the output and press Enter to jump to line 42. Line numbers start at 1. Invalid line numbers are ignored, and numbers past the end jump to the last line. If the full path including the colon exists, termode opens it as written.
+
+Relative paths start in the shell’s working directory. Opening a file preserves the draft. Directories and invalid paths selected in the output are ignored.
 
 ### Sessions
 
@@ -178,6 +181,8 @@ Each shell label shows its directory name, `~` for home, or `/` for root. A manu
 | Action | Default key or command |
 |---|---|
 | Create / close a session | `<leader>tn` / `<leader>tx` or `:TermodeNew` / `:TermodeClose`. When you close a session, termode returns to the most recently used remaining session in this tab, if available. Closing the last session hides the panel. |
+| Close by number or name | `:TermodeClose 4 5 6` or `:TermodeClose 4 build "api server"`. Separate arguments with spaces. Tab completes numbers and full names. Double-quote names containing spaces or consisting only of digits. A name matches only the lowest-numbered session with that exact name. Repeated or missing targets are ignored. |
+| Close all sessions | `:TermodeCloseAll` ends every Termode session in this Neovim instance, including hidden sessions. It closes the panels across all tabs and keeps editor windows open. |
 | Select a shell | Click its label between the output and input panes, or prefix `<leader>tt`, `<leader>ti`, or `<leader>tI` with a number. `2<leader>ti` creates shell 2 if needed. |
 | Toggle a numbered session | `:2Termode` or `2<leader>tt` shows session 2 or hides the panel if session 2 is already visible. |
 | Switch by name | `<leader>ts` pre-fills `:TermodeSwitch `. Tab completes names and quotes those containing spaces. `:TermodeSwitch build 2` selects the second `build` in ascending session number order. Omit the index or use 0 for the first match. Larger indices stop at the last match. `:TermodeSwitch "build 2" 3` selects the third session named `build 2`. An exact match keeps the panel open. Unknown names never create sessions. |

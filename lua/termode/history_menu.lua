@@ -1,5 +1,20 @@
 local api = vim.api
 local M = {}
+local max_rows = 16
+
+local function history_matches(items, query)
+  if query == "" then return items end
+  local prefixes, rest = {}, {}
+  for _, item in ipairs(items) do
+    if vim.startswith(item.word, query) then
+      prefixes[#prefixes + 1] = item
+      if #prefixes == max_rows then return prefixes end
+    else
+      rest[#rest + 1] = item
+    end
+  end
+  return vim.list_extend(prefixes, vim.fn.matchfuzzy(rest, query, { key = "word" }))
+end
 
 function M.open(input, items, complete_key, on_accept, on_close)
   local owner = api.nvim_get_current_win()
@@ -35,12 +50,12 @@ function M.open(input, items, complete_key, on_accept, on_close)
     local base = api.nvim_buf_get_lines(input, pos[1] - 1, pos[1], false)[1]:sub(1, pos[2])
     if base ~= query then
       query, rank = base, 1
-      matches = base == "" and items or vim.fn.matchfuzzy(items, base, { key = "word" })
+      matches = history_matches(items, base)
     end
     local screen = vim.fn.screenpos(owner, pos[1], pos[2] + 1)
     local row, col = screen.row, screen.curscol
     local below = vim.o.lines - vim.o.cmdheight - row
-    local wanted = math.min(16, #matches)
+    local wanted = math.min(max_rows, #matches)
     above = below < wanted and row - 1 > below
     count = math.max(0, math.min(wanted, above and row - 1 or below))
     if count == 0 then

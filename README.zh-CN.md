@@ -150,6 +150,7 @@ require("termode").setup()
 |---|---|
 | 执行整条命令 | 普通、插入或可视模式按 Enter 或 Ctrl-S，也可用 `:w`。即使只选中一部分，也会执行整个输入区。 |
 | 在草稿中换行 | 插入模式按 Shift-Enter |
+| 在输入区翻看输出 | 普通模式下，Ctrl-B / Ctrl-F 向上 / 向下翻一页，Ctrl-U / Ctrl-D 向上 / 向下翻半页。焦点留在输入区。支持数字前缀，例如 `3<C-b>` 向上翻三页。 |
 | 命令补全 | 插入模式按 Tab，候选来自当前 Bash 或 Zsh 会话的补全规则。菜单里用 Tab 或 ↑/↓ 选择，Enter 确认，Ctrl-E 取消。补 Git 分支需要 shell 已加载 Git 补全。 |
 | 搜索命令历史 | 按 Alt-R 后输入关键词。Enter 将选中的命令填回输入区，Ctrl-E 恢复原草稿。 |
 | 浏览历史候选 | 再按 Alt-R 或 Tab 选择下一项。用 ↑ / ↓ 或 Ctrl-P / Ctrl-N 上下移动。 |
@@ -169,6 +170,8 @@ Alt-R 会搜索当前输入区提交的命令，以及 Bash 或 Zsh 的历史记
 | 从输出区打开文件 | 等 shell 回到空提示符，在输出区用可视模式选中路径，按 Enter。 |
 | 从 shell 打开文件 | 在 termode 的 shell 中执行 `\e README.md`，在当前 Neovim 中打开文件。命令名可通过 `open_command` 修改。 |
 
+在 shell 中执行 `\e README.md:42`，或在输出区选中 `README.md:42` 并按 Enter，即可跳到第 42 行。行号从 1 开始，无效行号会被忽略，超过文件总行数时跳到最后一行。如果包含冒号的完整路径已存在，优先按原路径打开。
+
 相对路径以 shell 当前目录为准。打开文件会保留输入区草稿，选中目录或无效路径时不会打开文件。
 
 ### 会话管理
@@ -178,6 +181,8 @@ shell 标签显示当前目录名，主目录显示 `~`，根目录显示 `/`。
 | 操作 | 默认按键 / 命令 |
 |---|---|
 | 新建 / 结束当前会话 | `<leader>tn` / `<leader>tx` 或 `:TermodeNew` / `:TermodeClose`。关闭后优先回到本标签页最近使用的其他会话。最后一个会话退出时关闭面板。 |
+| 按编号或名称关闭 | `:TermodeClose 4 5 6` 或 `:TermodeClose 4 build "api server"`。用空格分隔，按 Tab 补全编号和完整名称。含空格或纯数字的名称用双引号括起。重名时只关闭编号最小的会话，忽略重复或不存在的目标。 |
+| 关闭全部会话 | `:TermodeCloseAll` 结束当前 Neovim 实例中的所有 Termode 会话，包括隐藏的会话，并关闭所有标签页中的终端面板。编辑窗口保留。 |
 | 指定会话 | 点击终端与输入区之间的 shell 标签，也可在 `<leader>tt`、`<leader>ti`、`<leader>tI` 前加编号，如 `2<leader>ti`。对应会话不存在时会自动创建。 |
 | 显示或隐藏指定会话 | `:2Termode` 或 `2<leader>tt` 显示 2 号会话。若面板已显示该会话，则隐藏面板。 |
 | 按名称跳转 | `<leader>ts` 预填 `:TermodeSwitch `，按 Tab 补全，含空格的名称会自动加双引号。重名时按会话编号升序排列，`:TermodeSwitch build 2` 跳到第二个 `build`。省略序号或填 0 选第一个，超出数量选最后一个。`:TermodeSwitch "build 2" 3` 跳到第三个名为 `build 2` 的会话。精确匹配，选中当前会话时面板保持打开，找不到时不创建会话。 |

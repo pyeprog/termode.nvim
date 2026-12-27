@@ -5,7 +5,7 @@ local dir = vim.fn.tempname()
 vim.fn.mkdir(dir)
 dir = vim.uv.fs_realpath(dir)
 local file = dir .. "/some % # | 文件.txt"
-vim.fn.writefile({ "opened" }, file)
+vim.fn.writefile({ "opened", "middle", "last" }, file)
 
 for index, opts in ipairs({ { shell = "/bin/bash" }, { shell = "/bin/zsh", open_command = "e", layouts = { "tab" } },
   { shell = "/bin/zsh", open_command = "ffg", layouts = { "float" } } }) do
@@ -25,9 +25,13 @@ for index, opts in ipairs({ { shell = "/bin/bash" }, { shell = "/bin/zsh", open_
     vim.cmd.write()
   end
   if (opts.open_command or "e") == "e" then command = command:gsub("&& e ", [[&& \e ]]) end
-  api.nvim_buf_set_lines(draft, 0, -1, false, { command })
-  vim.cmd.write()
-  assert(vim.wait(5000, function() return api.nvim_buf_get_name(0) == file end), "open failed: " .. command)
+  local function open(suffix, target, row)
+    api.nvim_buf_set_lines(draft, 0, -1, false, { command .. suffix })
+    vim.cmd.write()
+    assert(vim.wait(5000, function() return api.nvim_buf_get_name(0) == target end), "open failed: " .. command .. suffix)
+    assert(vim.fn.line(".") == row, "wrong line: " .. command .. suffix)
+  end
+  open(":2", file, 2)
   assert(#api.nvim_list_tabpages() == count + 1 and api.nvim_get_current_tabpage() ~= panel)
   assert(vim.fn.getline(1) == "opened" and api.nvim_win_get_buf(editor) == original)
   assert(api.nvim_get_current_buf() == existing and vim.bo[existing].buflisted)
@@ -51,6 +55,16 @@ for index, opts in ipairs({ { shell = "/bin/bash" }, { shell = "/bin/zsh", open_
     vim.cmd.tabclose()
     assert(api.nvim_get_current_tabpage() == panel and vim.deep_equal(api.nvim_tabpage_list_wins(panel), windows))
     assert(api.nvim_get_current_buf() == draft)
+    -- Reopening without a valid line should preserve the previous position.
+    for _, suffix in ipairs({ "", ":0", ":-1", ":abc", ":1.5", ":" }) do
+      open(suffix, file, 2)
+      vim.cmd.tabclose()
+    end
+    open(":99999", file, 3)
+    vim.cmd.tabclose()
+    vim.fn.writefile({ "literal" }, file .. ":42")
+    open(":42", file .. ":42", 1)
+    vim.cmd.tabclose()
   end
   vim.cmd.TermodeClose()
   vim.cmd.enew()

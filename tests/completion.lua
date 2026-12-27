@@ -30,7 +30,8 @@ for _, path in ipairs({ "/Library/Developer/CommandLineTools/usr/share/git-core/
   if not git_bash and fn.filereadable(path) == 1 then git_bash = path end
 end
 local function check(shell, login)
-  fn.writefile({ old_command, recent_command }, tmp .. "/" .. fn.fnamemodify(shell, ":t") .. "-history")
+  local short, long, fuzzy = "uv run pip", "uv run python train.py --steps 1000", "echo uv run p"
+  fn.writefile({ old_command, recent_command, short, long, fuzzy }, tmp .. "/" .. fn.fnamemodify(shell, ":t") .. "-history")
   local job = fn.jobstart({ vim.v.progpath, "--clean", "--headless", "--embed", "-i", "NONE" },
     { rpc = true, cwd = tmp, env = { HOME = tmp, ZDOTDIR = tmp } })
   local function call(method, ...) return vim.rpcrequest(job, method, ...) end
@@ -69,6 +70,13 @@ local function check(shell, login)
     return count]], history, old_command)
   assert(occurrences == 1)
   keys("<C-e>")
+  for rank, expected in ipairs({ long, short, fuzzy }) do
+    keys("<C-u>uv run p<M-r>")
+    wait(history_open, "prefix search")
+    keys(("<Tab>"):rep(rank - 1) .. "<CR>")
+    wait(function() return draft()[1] == expected end, "expected history match " .. expected)
+  end
+  keys("<C-u>")
   local direct = "echo directhistory"
   lua([[local output = vim.fn.winbufnr(vim.fn.winnr("k"))
     vim.api.nvim_chan_send(vim.b[output].terminal_job_id, (...) .. "\n")]], direct)
