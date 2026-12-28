@@ -55,7 +55,7 @@ Press Alt-I in the input buffer to send keys directly to the terminal. Scroll th
 
 <img src="img/6.gif" width="100%" alt="Open files in the current Neovim instance">
 
-Run `\e README.md` in the shell. The backslash bypasses any shell alias named `e`. Alternatively, wait for an empty shell prompt, select a file path in the output using Visual mode, and press Enter.
+Run `\e README.md` in the shell. The backslash bypasses any shell alias named `e`. You can also select a whole error message in the output in Visual mode and press Enter to jump to the reported location.
 
 ---
 
@@ -167,12 +167,14 @@ Alt-R searches both the commands you’ve run from the input buffer and your Bas
 | Clear the pending shell command and edit the draft | `cc`, `C`, `S`, `r`, or `R` in Normal mode in the output pane |
 | Clear the pending shell command and stay in output | `dd` or `D` in Normal mode in the output pane |
 | Paste from a register into the input buffer | In the output pane, press `p` in Normal mode to paste after the input cursor, or `P` to paste before it. The cursor lands at the start of the pasted text with `p` and at the end with `P`. You can specify a register and a count, as in `"a2p`. |
-| Open a file from the output | At an empty shell prompt, select a path in Visual mode and press Enter. |
+| Open a file from the output | Select a path or a multiline error message in Visual mode and press Enter. |
 | Open a file from the shell | Run `\e README.md` in a termode shell to open the file in the current Neovim instance. Set `open_command` to rename `e`. |
 
-Run `\e README.md:42` or select `README.md:42` in the output and press Enter to jump to line 42. Line numbers start at 1. Invalid line numbers are ignored, and numbers past the end jump to the last line. If the full path including the colon exists, termode opens it as written.
+Run `\e README.md:42:5` or select `README.md:42:5` in the output and press Enter to jump to the fifth character on line 42. Lines and columns start at 1 and stop at the last line or character. Omit the column to jump to the start of the line. An existing filename containing colons takes precedence.
 
-Relative paths start in the shell’s working directory. Opening a file preserves the draft. Directories and invalid paths selected in the output are ignored.
+Selections also support `File "src/my app.py", line 12, column 3` and `src/main.py L12 C3`. Termode tries the whole selection first, then paths in single quotes, double quotes or backticks, then unquoted paths with extensions. It opens the first existing file in each group, resolving relative paths from the shell's working directory. If nothing matches, the selection stays active.
+
+In Visual mode, Neovim opens the file directly, preserving both the input draft and any pending shell command.
 
 ### Sessions
 

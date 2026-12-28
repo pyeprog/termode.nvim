@@ -1,4 +1,5 @@
 local api = vim.api
+local location = require("termode.location")
 local session = require("termode.session")
 local map = require("termode.map")
 local M = {}
@@ -363,11 +364,7 @@ local function attach_open_command(s, name)
       local p = find_page(api.nvim_get_current_tabpage())
       if not p or not p.wins or sessions[p.id] ~= s then return end
       vim.cmd.stopinsert()
-      local file, line = session.file_location(path)
-      local buf = vim.fn.bufadd(file)
-      vim.bo[buf].buflisted = true
-      vim.cmd.sbuffer({ args = { tostring(buf) }, mods = { tab = vim.fn.tabpagenr() } })
-      if line then api.nvim_win_set_cursor(0, { math.min(line, api.nvim_buf_line_count(buf)), 0 }) end
+      location.open(location.file_location(path))
     end)
   end })
 end
@@ -507,7 +504,11 @@ local function show_session(p, s)
   -- Changing a buffer in another tab can fire DirChanged before both panes are ready.
   without_directory_sync(function()
     for pane, win in pairs(p.wins) do
-      api.nvim_win_set_buf(win, s[pane])
+      -- Only Termode should replace a panel's buffer when switching sessions.
+      vim.wo[win].winfixbuf = false
+      local ok, err = pcall(api.nvim_win_set_buf, win, s[pane])
+      vim.wo[win].winfixbuf = true
+      if not ok then error(err, 0) end
       local options = vim.wo[win][0]
       options.number, options.relativenumber = false, false
     end

@@ -25,11 +25,12 @@ for index, opts in ipairs({ { shell = "/bin/bash" }, { shell = "/bin/zsh", open_
     vim.cmd.write()
   end
   if (opts.open_command or "e") == "e" then command = command:gsub("&& e ", [[&& \e ]]) end
-  local function open(suffix, target, row)
+  local function open(suffix, target, row, col)
     api.nvim_buf_set_lines(draft, 0, -1, false, { command .. suffix })
     vim.cmd.write()
     assert(vim.wait(5000, function() return api.nvim_buf_get_name(0) == target end), "open failed: " .. command .. suffix)
     assert(vim.fn.line(".") == row, "wrong line: " .. command .. suffix)
+    if col then assert(vim.fn.col(".") == col, "wrong column: " .. command .. suffix) end
   end
   open(":2", file, 2)
   assert(#api.nvim_list_tabpages() == count + 1 and api.nvim_get_current_tabpage() ~= panel)
@@ -61,6 +62,8 @@ for index, opts in ipairs({ { shell = "/bin/bash" }, { shell = "/bin/zsh", open_
       vim.cmd.tabclose()
     end
     open(":99999", file, 3)
+    vim.cmd.tabclose()
+    open(":2:4", file, 2, 4)
     vim.cmd.tabclose()
     vim.fn.writefile({ "literal" }, file .. ":42")
     open(":42", file .. ":42", 1)

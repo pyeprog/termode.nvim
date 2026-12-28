@@ -1,16 +1,10 @@
 local api = vim.api
+local location = require("termode.location")
 local map = require("termode.map")
 local M = {}
 local bash_init = ' [[ -z ${TERMODE_BASH_INIT-} ]] || builtin source "$TERMODE_BASH_INIT"'
 
-function M.file_location(path)
-  local file, suffix = path:match("^(.*[^/]):([^/:]*)$")
-  -- An existing filename containing a colon takes precedence over a line suffix.
-  if not file or vim.uv.fs_stat(path) then return path end
-  local line = tonumber(suffix:match("^%d+$"))
-  if line and line > 0 then return file, line end
-  return file
-end
+M.file_location = location.file_location
 
 local function shell_history(s)
   if not s.env then return {} end
@@ -79,31 +73,18 @@ function M.new(id, config, group)
     local win, mode = api.nvim_get_current_win(), vim.fn.mode()
     local first, last = vim.fn.getpos("v"), vim.fn.getpos(".")
     local lines = vim.fn.getregion(first, last, { type = mode })
-    local path = #lines == 1 and vim.trim(lines[1]) or ""
-    if path == "" or path:find("%c") then return end
-    if path == "~" or vim.startswith(path, "~/") then
-      path = vim.fn.expand("~") .. path:sub(2)
-    end
-
-    local function open_file(absolute)
-      if absolute:find("%c") then return end
-      local file = M.file_location(absolute)
-      local stat = vim.uv.fs_stat(file)
-      if not stat or stat.type ~= "file" then return end
-      local argument = "'" .. absolute:gsub("'", [['\'']]) .. "'"
+    M.read_cwd(s, function(cwd)
+      if api.nvim_get_current_win() ~= win or api.nvim_get_current_buf() ~= s.output or vim.fn.mode() ~= mode
+        or not vim.deep_equal(first, vim.fn.getpos("v")) or not vim.deep_equal(last, vim.fn.getpos(".")) then return end
+      -- A terminal may wrap a path mid-word or split a diagnostic across lines.
+      local file, row, col = location.selected_location(table.concat(lines), cwd)
+      if not file and #lines > 1 then
+        file, row, col = location.selected_location(table.concat(lines, " "), cwd)
+      end
+      if not file then return end
       vim.cmd.normal({ args = { vim.keycode("<Esc>") }, bang = true })
-      run("\\" .. config.open_command .. " " .. argument)
-    end
-
-    if vim.startswith(path, "/") then
-      open_file(path)
-    else
-      M.read_cwd(s, function(cwd)
-        if api.nvim_get_current_win() ~= win or api.nvim_get_current_buf() ~= s.output or vim.fn.mode() ~= mode
-          or not vim.deep_equal(first, vim.fn.getpos("v")) or not vim.deep_equal(last, vim.fn.getpos(".")) then return end
-        if cwd then open_file(cwd .. "/" .. path) end
-      end)
-    end
+      location.open(file, row, col)
+    end)
   end, s.output)
 
   local history_menu

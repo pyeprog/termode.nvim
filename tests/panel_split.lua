@@ -11,10 +11,19 @@ for _, layout in ipairs({ "vertical", "horizontal", "tab", "float" }) do
   local input = api.nvim_get_current_win()
   local draft = api.nvim_get_current_buf()
   api.nvim_buf_set_lines(draft, 0, -1, false, { "unfinished" })
+  term.toggle(2)
+  assert(api.nvim_get_current_buf() ~= draft)
+  term.toggle(1)
+  assert(api.nvim_win_get_buf(input) == draft)
+  assert(not vim.wo[editor].winfixbuf)
   local original = api.nvim_tabpage_list_wins(0)
   for _, win in ipairs(original) do
     if win == input or vim.bo[api.nvim_win_get_buf(win)].buftype == "terminal" then
       api.nvim_set_current_win(win)
+      local buf = api.nvim_get_current_buf()
+      local ok, err = pcall(vim.cmd.edit, "README.md")
+      assert(not ok and err:match("E1513"), layout .. " allowed :edit in a panel")
+      assert(api.nvim_win_get_buf(win) == buf)
       for _, cmd in ipairs({ "sp", "vsp", "wincmd s", "wincmd v" }) do
         vim.cmd(cmd)
         assert(vim.wait(250, function()
